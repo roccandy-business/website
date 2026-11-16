@@ -167,6 +167,11 @@ are served locally; imported project files are data only.
 Resize/rotation handles, position locking, opacity, multiline/uppercase text,
 adjustable arc distance/slide, duplication and keyboard nudging follow the supplied
 tool experience. Saved independent transforms and semicircle paths are retained.
+The Layers palette also includes locked Jacket and Inner circle entries. Staff can
+hide or reorder those entries around artwork/paint layers without moving or
+deleting the candy geometry; that ordering persists in v2 Studio snapshots and
+is honoured by preview, print and export rendering. Pinstripe is a single-colour
+jacket with a separate stripe colour, rather than a multi-colour segmented mode.
 Whole-design size is distinct from canvas box size: only the former is saved in
 artwork and used by shared rendering. Hide-candy label mode and per-layer clipping
 also persist into shared SVG/PNG/PDF/order rendering. Unchanged legacy documents,

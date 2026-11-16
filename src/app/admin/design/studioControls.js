@@ -1906,7 +1906,7 @@ export function mountStudioControls(document, window, bridge) {
     $("#vGap").textContent = Math.round(J.gap * 100) + "%";
     $("#vRing").textContent = Math.round(J.ring * 100) + "%";
     $("#vShade").textContent = Math.round(J.shade * 100) + "%";
-    const multi = J.style === "segmented" || J.style === "pin";
+    const multi = J.style === "segmented";
     if (J.style === "segmented" && J.cols < 2) {
       J.cols = 2;
       $("#jCols").value = 2;
@@ -1965,10 +1965,12 @@ export function mountStudioControls(document, window, bridge) {
         "target" +
         (state.target === k ? " on" : "") +
         ((((k === "C" && J.cols < 3) || (k === "D" && J.cols < 4)) &&
-          (J.style === "segmented" || J.style === "pin")) ||
+          J.style === "segmented") ||
         (k === "S" && J.style !== "pin")
           ? " dim"
           : "");
+      if (["B", "C", "D"].includes(k) && J.style !== "segmented") return;
+      if (k === "A" && J.style !== "segmented") lab = "Jacket colour";
       b.type = "button";
       const i = document.createElement("i");
       i.style.background = colorOf(k);
@@ -2026,7 +2028,7 @@ export function mountStudioControls(document, window, bridge) {
       if (
         need &&
         J.cols < need &&
-        (J.style === "segmented" || J.style === "pin")
+        J.style === "segmented"
       ) {
         J.cols = need;
         syncJacketUI();
@@ -2122,6 +2124,7 @@ export function mountStudioControls(document, window, bridge) {
     }
     for (let i = state.layers.length - 1; i >= 0; i--) {
       const l = state.layers[i],
+        isComponent = Boolean(l.component),
         li = document.createElement("li");
       li.className =
         "layer" + (l.id === state.sel ? " on" : "") + (l.visible ? "" : " hid");
@@ -2199,9 +2202,9 @@ export function mountStudioControls(document, window, bridge) {
           refreshAll();
         }
       });
-      mk(ICON.del, "Delete layer", () => deleteLayer(l.id));
+      if (!isComponent) mk(ICON.del, "Delete layer", () => deleteLayer(l.id));
       li.append(eye, nm, acts);
-      if (l.id === state.sel) {
+      if (l.id === state.sel && !isComponent) {
         const pr = document.createElement("div");
         pr.className = "props";
         pr.innerHTML = propsHTML(l);
@@ -2238,7 +2241,7 @@ export function mountStudioControls(document, window, bridge) {
   }
   function deleteLayer(id) {
     const i = state.layers.findIndex((l) => l.id === id);
-    if (i < 0) return;
+    if (i < 0 || state.layers[i].component) return;
     touch("del" + Math.random());
     state.layers.splice(i, 1);
     if (state.sel === id) state.sel = null;
@@ -2250,7 +2253,7 @@ export function mountStudioControls(document, window, bridge) {
       return;
     }
     const l = cur();
-    if (!l) {
+    if (!l || l.component) {
       toast("Select a layer to duplicate.");
       return;
     }

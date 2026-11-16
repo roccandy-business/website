@@ -299,6 +299,66 @@ const CX = 545,
   CY = 660,
   R = 435;
 export const DESIGN_VIEWBOX = "0 0 1772 1300";
+function StudioOrderedLayers({
+  design,
+  prefix,
+  radius,
+  selectedId,
+  outlines,
+  view,
+}: {
+  design: CandyDesign;
+  prefix: string;
+  radius: number;
+  selectedId?: string;
+  outlines?: Record<string, ReactNode>;
+  view: "three-dimensional" | "face";
+}) {
+  const hidden = new Set(design.presentation?.hiddenStudioComponents);
+  const defaults = ["__jacket__", "__inner_circle__", ...design.layers.map((layer) => layer.id)];
+  const ordered = [
+    ...(design.presentation?.studioLayerOrder ?? defaults),
+    ...defaults.filter((id) => !(design.presentation?.studioLayerOrder ?? defaults).includes(id)),
+  ];
+  const layerById = new Map(design.layers.map((layer) => [layer.id, layer]));
+  const renderLayer = (layer: DesignLayer) => (
+    <g
+      key={layer.id}
+      clipPath={
+        layer.surface === "jacket"
+          ? `url(#${prefix}-jacket)`
+          : design.presentation?.hideCandy || layer.clip === false
+            ? undefined
+            : `url(#${prefix}-face)`
+      }
+    >
+      <DesignLayerSvg
+        layer={layer}
+        prefix={prefix}
+        selected={selectedId === layer.id}
+        outline={outlines?.[layer.id]}
+        radius={radius}
+      />
+    </g>
+  );
+  return (
+    <>
+      <CandyJacketSvg design={design} prefix={prefix} flat={view === "face"} part="defs" />
+      {ordered.map((id) => {
+        if (id === "__jacket__")
+          return hidden.has("jacket") || design.presentation?.hideCandy ? null : (
+            <CandyJacketSvg key={id} design={design} prefix={prefix} flat={view === "face"} part="jacket" />
+          );
+        if (id === "__inner_circle__")
+          return hidden.has("inner-circle") || design.presentation?.hideCandy ? null : (
+            <CandyJacketSvg key={id} design={design} prefix={prefix} flat={view === "face"} part="inner" />
+          );
+        const layer = layerById.get(id);
+        return layer?.visible ? renderLayer(layer) : null;
+      })}
+    </>
+  );
+}
 export function CandyDesignSvg({
   design,
   prefix = "design",
@@ -412,6 +472,16 @@ export function CandyDesignSvg({
         data-studio-scene
         transform={`translate(886 650) scale(${design.presentation?.designScale ?? 1}) translate(-886 -650)`}
       >
+        {advanced && design.presentation?.studioLayerOrder ? (
+          <StudioOrderedLayers
+            design={design}
+            prefix={gradientPrefix}
+            radius={radius}
+            selectedId={selectedId}
+            outlines={outlines}
+            view={view}
+          />
+        ) : <>
         {design.presentation?.hideCandy ? null : advanced ? (
           <CandyJacketSvg
             design={design}
@@ -542,6 +612,7 @@ export function CandyDesignSvg({
               </g>
             ))}
         </g>
+        </>}
         {annotate &&
           !design.presentation?.hideCandy &&
           design.jacket.advanced &&

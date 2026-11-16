@@ -34,6 +34,7 @@ export type ControlLayer = {
   clip: boolean;
   locked: boolean;
   jacketOnly?: boolean;
+  component?: "jacket" | "inner-circle";
   img?: HTMLCanvasElement;
   original?: DesignLayer;
 };
@@ -134,7 +135,7 @@ export class StudioExperienceAdapter {
     const radius = designFaceRadius(design),
       j = design.jacket,
       a = j.advanced ?? DEFAULT_ADVANCED_JACKET;
-    const layers = await Promise.all(
+    const artworkLayers = await Promise.all(
       design.layers.map(async (l): Promise<ControlLayer> => {
         const base = l.frame === "scene" ? 1772 : radius * 2;
         const result: ControlLayer = {
@@ -213,6 +214,17 @@ export class StudioExperienceAdapter {
         return result;
       }),
     );
+    const components: ControlLayer[] = [
+      { id: "__jacket__", component: "jacket", type: "component", name: "Jacket", visible: !design.presentation?.hiddenStudioComponents?.includes("jacket"), opacity: 1, x: 0, y: 0, rot: 0, size: 0, color: "", text: "", font: "", spacing: 0, bold: false, italic: false, caps: false, side: "top", angle: 0, radiusF: 0, scale: 1, clip: false, locked: true },
+      { id: "__inner_circle__", component: "inner-circle", type: "component", name: "Inner circle", visible: !design.presentation?.hiddenStudioComponents?.includes("inner-circle"), opacity: 1, x: 0, y: 0, rot: 0, size: 0, color: "", text: "", font: "", spacing: 0, bold: false, italic: false, caps: false, side: "top", angle: 0, radiusF: 0, scale: 1, clip: false, locked: true },
+    ];
+    const byId = new Map([...components, ...artworkLayers].map((layer) => [String(layer.id), layer]));
+    const defaultOrder = [...components, ...artworkLayers].map((layer) => String(layer.id));
+    const savedOrder = design.presentation?.studioLayerOrder ?? defaultOrder;
+    const layers = [
+      ...savedOrder.map((id) => byId.get(id)).filter((layer): layer is ControlLayer => Boolean(layer)),
+      ...defaultOrder.filter((id) => !savedOrder.includes(id)).map((id) => byId.get(id)!),
+    ];
     const loaded = {
       jacket: {
         style: j.advanced
@@ -226,7 +238,7 @@ export class StudioExperienceAdapter {
           : "legacy",
         segments: a.segments,
         gap: a.gap,
-        cols: Math.min(4, j.colours.length),
+        cols: j.showPinstripe ? 1 : Math.min(4, j.colours.length),
         ring: 1 - radius / 532,
         shade: a.shading,
         shadow: a.shadow,
@@ -242,12 +254,12 @@ export class StudioExperienceAdapter {
       bg: design.presentation?.background ?? "#ffffff",
       transparent: design.presentation?.transparent ?? false,
       zoom: design.presentation?.designScale ?? 1,
-      sel: layers[0]?.id ?? null,
-      nextId: Math.max(1, ...layers.map((l) => Number(l.id) || 0)) + 1,
+      sel: artworkLayers[0]?.id ?? null,
+      nextId: Math.max(1, ...artworkLayers.map((l) => Number(l.id) || 0)) + 1,
     };
     this.baselineJacket = jacketSignature(loaded.jacket);
     this.baselineLayers.clear();
-    for (const l of layers)
+    for (const l of artworkLayers)
       this.baselineLayers.set(String(l.id), this.signature(l));
     return loaded;
   }
@@ -258,6 +270,15 @@ export class StudioExperienceAdapter {
   toDesign(state: ControlState, name = this.base.name): CandyDesign {
     const j = state.jacket,
       r = this.faceRadius(state);
+    const defaultStudioOrder = [
+      "__jacket__",
+      "__inner_circle__",
+      ...this.base.layers.map((layer) => layer.id),
+    ];
+    const studioOrderChanged =
+      state.layers.map((layer) => String(layer.id)).join("|") !==
+        defaultStudioOrder.join("|") ||
+      state.layers.some((layer) => layer.component && !layer.visible);
     const design: CandyDesign = {
       ...this.base,
       schemaVersion: 2,
@@ -274,14 +295,14 @@ export class StudioExperienceAdapter {
             }
           : {
               mode:
-                j.style === "solid"
+                j.style === "solid" || j.style === "pin"
                   ? "solid"
                   : j.style === "rainbow"
                     ? "rainbow"
                     : "segments",
               colours: [j.colorA, j.colorB, j.colorC, j.colorD].slice(
                 0,
-                j.style === "solid" ? 1 : j.cols,
+                j.style === "segmented" ? j.cols : 1,
               ),
               fill: j.face,
               pinstripe: j.pin,
@@ -299,8 +320,16 @@ export class StudioExperienceAdapter {
         transparent: state.transparent,
         hideCandy: j.show === false,
         designScale: state.zoom,
+        ...(studioOrderChanged
+          ? {
+              studioLayerOrder: state.layers.map((layer) => String(layer.id)),
+              hiddenStudioComponents: state.layers
+                .filter((layer) => layer.component && !layer.visible)
+                .map((layer) => layer.component!),
+            }
+          : {}),
       },
-      layers: state.layers.map((l) => {
+      layers: state.layers.filter((l) => !l.component).map((l) => {
         const paint = l.type === "paint",
           original = l.original,
           scene = paint || original?.frame === "scene",
@@ -386,7 +415,8 @@ export class StudioExperienceAdapter {
       p.background === (this.base.presentation?.background ?? "#ffffff") &&
       p.transparent === (this.base.presentation?.transparent ?? false) &&
       p.hideCandy === (this.base.presentation?.hideCandy ?? false) &&
-      p.designScale === (this.base.presentation?.designScale ?? 1)
+      p.designScale === (this.base.presentation?.designScale ?? 1) &&
+      !studioOrderChanged
     )
       design.presentation = this.base.presentation;
     const comparable = { ...design, schemaVersion: this.base.schemaVersion };

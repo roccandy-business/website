@@ -138,6 +138,9 @@ export type CandyDesign = {
     transparent: boolean;
     hideCandy?: boolean;
     designScale?: number;
+    /** Studio-only ordering for the locked candy components and editable layers. */
+    studioLayerOrder?: string[];
+    hiddenStudioComponents?: ("jacket" | "inner-circle")[];
   };
   textGeometry?: TextGeometry;
 };
@@ -400,12 +403,28 @@ export function parseCandyDesign(value: unknown): CandyDesign | null {
     layers,
     productionNotes: str(v.productionNotes, 2000),
   };
+  const presentation = obj(v.presentation);
   if (v.schemaVersion === 2 && v.presentation)
     document.presentation = {
-      background: hex(obj(v.presentation).background, "#ffffff"),
-      transparent: obj(v.presentation).transparent === true,
-      hideCandy: obj(v.presentation).hideCandy === true,
-      designScale: num(obj(v.presentation).designScale, 0.4, 1.3, 1),
+      background: hex(presentation.background, "#ffffff"),
+      transparent: presentation.transparent === true,
+      hideCandy: presentation.hideCandy === true,
+      designScale: num(presentation.designScale, 0.4, 1.3, 1),
+      ...(Array.isArray(presentation.studioLayerOrder)
+        ? {
+            studioLayerOrder: presentation.studioLayerOrder
+              .filter((item): item is string => typeof item === "string")
+              .slice(0, MAX_DESIGN_LAYERS + 2),
+          }
+        : {}),
+      ...(Array.isArray(presentation.hiddenStudioComponents)
+        ? {
+            hiddenStudioComponents: presentation.hiddenStudioComponents.filter(
+              (item): item is "jacket" | "inner-circle" =>
+                item === "jacket" || item === "inner-circle",
+            ),
+          }
+        : {}),
     };
   const geometry = parseTextGeometry(v.textGeometry);
   if (geometry) document.textGeometry = geometry;

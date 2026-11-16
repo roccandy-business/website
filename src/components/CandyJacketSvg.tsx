@@ -11,31 +11,35 @@ export function CandyJacketSvg({
   design,
   prefix,
   flat = false,
+  part = "all",
 }: {
   design: CandyDesign;
   prefix: string;
   flat?: boolean;
+  part?: "all" | "defs" | "jacket" | "inner";
 }) {
   const geometry = jacketGeometry(design),
     a = design.jacket.advanced!;
   return (
     <g data-advanced-jacket={a.segments}>
-      <defs>
-        <linearGradient id={`${prefix}-body-shade`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffffff" stopOpacity={0.28 * a.shading} />
-          <stop offset="0.5" stopColor="#ffffff" stopOpacity="0" />
-          <stop offset="1" stopColor="#28143c" stopOpacity={0.38 * a.shading} />
-        </linearGradient>
-        <clipPath id={`${prefix}-jacket`}>
-          {!flat && <path d={jacketBodyPath()} />}
-          <path
-            fillRule="evenodd"
-            clipRule="evenodd"
-            d={`M${CX - R} ${CY}a${R} ${R} 0 1 0 ${R * 2} 0a${R} ${R} 0 1 0 ${-R * 2} 0 M${CX - geometry.inner} ${CY}a${geometry.inner} ${geometry.inner} 0 1 0 ${geometry.inner * 2} 0a${geometry.inner} ${geometry.inner} 0 1 0 ${-geometry.inner * 2} 0`}
-          />
-        </clipPath>
-      </defs>
-      {!flat && (
+      {(part === "all" || part === "defs") && (
+        <defs>
+          <linearGradient id={`${prefix}-body-shade`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ffffff" stopOpacity={0.28 * a.shading} />
+            <stop offset="0.5" stopColor="#ffffff" stopOpacity="0" />
+            <stop offset="1" stopColor="#28143c" stopOpacity={0.38 * a.shading} />
+          </linearGradient>
+          <clipPath id={`${prefix}-jacket`}>
+            {!flat && <path d={jacketBodyPath()} />}
+            <path
+              fillRule="evenodd"
+              clipRule="evenodd"
+              d={`M${CX - R} ${CY}a${R} ${R} 0 1 0 ${R * 2} 0a${R} ${R} 0 1 0 ${-R * 2} 0 M${CX - geometry.inner} ${CY}a${geometry.inner} ${geometry.inner} 0 1 0 ${geometry.inner * 2} 0a${geometry.inner} ${geometry.inner} 0 1 0 ${-geometry.inner * 2} 0`}
+            />
+          </clipPath>
+        </defs>
+      )}
+      {(part === "all" || part === "jacket") && !flat && (
         <>
           {a.shadow && (
             <ellipse
@@ -66,8 +70,9 @@ export function CandyJacketSvg({
           />
         </>
       )}
-      <circle cx={CX} cy={CY} r={geometry.inner} fill={design.jacket.fill} />
-      {geometry.ring.map((band, i) => (
+      {(part === "all" || part === "inner") && <>
+        <circle cx={CX} cy={CY} r={geometry.inner} fill={design.jacket.fill} />
+        {geometry.ring.map((band, i) => (
         <path
           key={i}
           data-jacket-ring={i}
@@ -76,8 +81,8 @@ export function CandyJacketSvg({
           stroke={band.colour}
           strokeWidth="0.7"
         />
-      ))}
-      <circle
+        ))}
+        <circle
         cx={CX}
         cy={CY}
         r={geometry.inner}
@@ -85,7 +90,8 @@ export function CandyJacketSvg({
         stroke="#dcdcdc"
         strokeOpacity="0.5"
         strokeWidth="4.18"
-      />
+        />
+      </>}
     </g>
   );
 }
