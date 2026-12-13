@@ -48,11 +48,12 @@ type Props = {
   imageUrl: string;
   flavorOptions: string[];
   onToggleActive?: (id: string, nextActive: boolean) => void;
+  onToggleStock?: (id: string, inStock: boolean) => void;
   onDelete?: (id: string) => void;
   dragHandleProps?: ButtonHTMLAttributes<HTMLButtonElement>;
 };
 
-export function EditPremadeItem({ item, imageUrl, flavorOptions, onToggleActive, onDelete, dragHandleProps }: Props) {
+export function EditPremadeItem({ item, imageUrl, flavorOptions, onToggleActive, onToggleStock, onDelete, dragHandleProps }: Props) {
   const router = useRouter();
   const initialWeightUnit = useMemo(() => {
     const weight = Number(item.weight_g);
@@ -324,6 +325,10 @@ export function EditPremadeItem({ item, imageUrl, flavorOptions, onToggleActive,
                 {item.approx_pcs ? <span>Approx {item.approx_pcs} pcs</span> : null}
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold">{item.availability === "out_of_stock" ? "Out of stock" : "In stock"}</span>
+                <button type="button" data-neutral-button onClick={() => onToggleStock?.(item.id, item.availability === "out_of_stock")} className="rounded-md px-2 py-1 text-[11px] font-semibold">
+                  {item.availability === "out_of_stock" ? "Mark in stock" : "Mark out of stock"}
+                </button>
                 {item.great_value ? (
                   <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
                     Discounted

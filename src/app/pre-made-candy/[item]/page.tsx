@@ -241,7 +241,7 @@ export default async function PremadeItemPage({ params }: PageProps) {
               {item.approx_pcs ? <p className="text-sm text-zinc-600">Approx {item.approx_pcs} pcs</p> : null}
               {item.description ? <p className="text-base text-zinc-700">{item.description}</p> : null}
               <p className="text-sm font-semibold text-zinc-600">Free Shipping Australia Wide</p>
-              <AddPremadeToCartButton
+              {item.availability === "out_of_stock" ? <p className="font-semibold text-red-700">Out of stock</p> : <AddPremadeToCartButton
                 className="w-full sm:w-auto"
                 variant="labelled"
                 item={{
@@ -252,7 +252,7 @@ export default async function PremadeItemPage({ params }: PageProps) {
                   weight_g: Number(item.weight_g),
                   imageUrl,
                 }}
-              />
+              />}
               <ContextualEnquiryCta
                 compact
                 interest="pre-made"

@@ -168,7 +168,7 @@ export default async function PremadePage() {
                               />
                             </Link>
                           ) : null}
-                          <AddPremadeToCartButton
+                          {item.availability === "out_of_stock" ? <span className="absolute right-2 top-2 rounded-full bg-white px-3 py-1 text-xs font-semibold text-zinc-800">Out of stock</span> : <AddPremadeToCartButton
                             className="absolute right-2 top-2"
                             item={{
                               premadeId: item.id,
@@ -178,7 +178,7 @@ export default async function PremadePage() {
                               weight_g: Number(item.weight_g),
                               imageUrl,
                             }}
-                          />
+                          />}
                         </div>
                         <div className="site-product-card-stack flex flex-1 flex-col px-4 py-3 text-center">
                           <Link href={itemHref} className="site-product-card-title text-[#ff6f95] hover:text-[#ff4f80] hover:underline">

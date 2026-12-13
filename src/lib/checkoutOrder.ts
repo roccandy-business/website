@@ -163,12 +163,13 @@ async function loadPremadeItems(premadeItems: PremadeCartItemPayload[]) {
   const premadeIds = premadeItems.map((item) => item.premadeId);
   const { data, error } = await supabaseAdminClient
     .from("premade_candies")
-    .select("id,name,price,weight_g,description,flavors")
+    .select("id,name,price,weight_g,description,flavors,is_active,availability")
     .in("id", premadeIds);
   if (error) {
     throw new Error(error.message);
   }
-  (data ?? []).forEach((row) =>
+  (data ?? []).forEach((row) => {
+    if (row.is_active === false || row.availability === "out_of_stock") throw new Error(`${row.name} is out of stock or unavailable. Please remove it from your cart.`);
     premadeById.set(row.id, {
       id: row.id,
       name: row.name,
@@ -176,8 +177,8 @@ async function loadPremadeItems(premadeItems: PremadeCartItemPayload[]) {
       weight_g: Number(row.weight_g),
       description: row.description ?? "",
       flavors: Array.isArray(row.flavors) ? row.flavors : null,
-    })
-  );
+    });
+  });
   return premadeById;
 }
 

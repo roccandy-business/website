@@ -40,6 +40,7 @@ WooCommerce and WordPress are not in any active storefront, checkout, payment-fi
 ### Content and shopping
 
 - Public pages, editable page content, FAQs, blog posts, pre-made products, packaging, flavors, palettes, and pricing are read from Supabase, with repository defaults where implemented.
+- Pre-made products have separate active and stock states. Active products remain visible when out of stock, with purchasing disabled; checkout checks the current stock state again. Admins can change stock without editing product text. Restoring a previous product URL removes its direct reverse redirect before saving the new redirect.
 - The cart is browser-side state in `localStorage`.
 - The designer supports custom text, branded/logo, wedding, palette, packaging, labels, flavor, quantity, date, pickup/delivery, and pricing selections.
 - The public site enforces its configured product, weight, production-date, and packaging constraints. Admin large-order creation has separate rules.

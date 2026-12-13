@@ -18,7 +18,7 @@ import {
   isOptimizableWebImageMimeType,
   optimizeServerImageForWeb,
 } from "@/lib/serverImageOptimization";
-import { saveSiteRedirect } from "@/lib/siteRedirects";
+import { deleteSiteRedirect, listSiteRedirects, saveSiteRedirect } from "@/lib/siteRedirects";
 import { supabaseAdminClient } from "@/lib/supabase/admin";
 
 const PREMADE_IMAGE_BUCKET = "premade-images";
@@ -321,6 +321,9 @@ export async function updatePremadeCandy(payload: {
     const oldPath = buildPremadeItemPath(existingItem);
     const nextPath = buildPremadeItemPath(data as PremadeCandy);
     if (oldPath !== nextPath) {
+      const redirects = await listSiteRedirects();
+      const reverse = redirects.find((entry) => entry.sourcePath === nextPath && entry.destinationPath === oldPath);
+      if (reverse) await deleteSiteRedirect(nextPath);
       await saveSiteRedirect({
         sourcePath: oldPath,
         destinationPath: nextPath,
@@ -413,7 +416,7 @@ export async function setPremadeActive(id: string, is_active: boolean): Promise<
   const client = supabaseAdminClient;
   const { data, error } = await client
     .from("premade_candies")
-    .update({ is_active, availability: is_active ? "in_stock" : "out_of_stock" })
+    .update({ is_active })
     .eq("id", id)
     .select("*")
     .single();
@@ -435,6 +438,22 @@ export async function setPremadeActive(id: string, is_active: boolean): Promise<
     });
   }
   return { error: null };
+}
+
+export async function setPremadeStock(id: string, inStock: boolean): Promise<{ error: string | null }> {
+  try {
+    await requireAdminWriteAccess();
+    const { data, error } = await supabaseAdminClient.from("premade_candies")
+      .update({ availability: inStock ? "in_stock" : "out_of_stock" }).eq("id", id).select("*").single();
+    if (error) return { error: error.message };
+    revalidatePremadePaths([buildPremadeItemPath(data as PremadeCandy)]);
+    await logAdminActivity({ area: "products", action: "updated", entityType: "premade-product", entityId: id,
+      entityLabel: data.name, summary: `Marked pre-made product "${data.name}" ${inStock ? "in stock" : "out of stock"}.`,
+      path: "/admin/premade", changedFields: ["Stock status"] });
+    return { error: null };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Unable to update stock status." };
+  }
 }
 
 export async function updatePremadeOrder(

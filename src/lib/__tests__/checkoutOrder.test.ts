@@ -16,6 +16,8 @@ let premadeRows: Array<{
   weight_g: number;
   description: string;
   flavors?: string[] | null;
+  is_active?: boolean;
+  availability?: string | null;
 }> = [];
 
 vi.mock("@/lib/pricing", () => ({
@@ -156,6 +158,12 @@ describe("buildCheckoutOrderContext", () => {
     );
 
     expect(context.orderPayloads.map((payload) => payload.order_number)).toEqual(["0008-a", "0008-b"]);
+  });
+
+  it("rejects a product that went out of stock after it was added to the cart", async () => {
+    premadeRows = [{ id: "premade-1", name: "Candy", price: 12, weight_g: 100, description: "", is_active: true, availability: "out_of_stock" }];
+    const { buildCheckoutOrderContext } = await import("@/lib/checkoutOrder");
+    await expect(buildCheckoutOrderContext(buildOrder({ premadeItems: [{ premadeId: "premade-1", quantity: 1 }] }))).rejects.toThrow("Candy is out of stock");
   });
 
   it("keeps different premade products under one order number", async () => {

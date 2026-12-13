@@ -7,7 +7,7 @@ import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } 
 import { CSS } from "@dnd-kit/utilities";
 import type { PremadeCandy } from "@/lib/data";
 import { EditPremadeItem } from "./EditPremadeItem";
-import { setPremadeActive, updatePremadeOrder } from "./actions";
+import { setPremadeActive, setPremadeStock, updatePremadeOrder } from "./actions";
 
 type PremadeAdminItem = PremadeCandy & { imageUrl: string };
 
@@ -20,11 +20,13 @@ function SortablePremadeItem({
   item,
   flavorOptions,
   onToggleActive,
+  onToggleStock,
   onDelete,
 }: {
   item: PremadeAdminItem;
   flavorOptions: string[];
   onToggleActive: (id: string, nextActive: boolean) => void;
+  onToggleStock: (id: string, inStock: boolean) => void;
   onDelete: (id: string) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -42,6 +44,7 @@ function SortablePremadeItem({
         imageUrl={item.imageUrl}
         flavorOptions={flavorOptions}
         onToggleActive={onToggleActive}
+        onToggleStock={onToggleStock}
         onDelete={onDelete}
         dragHandleProps={{ ...attributes, ...listeners }}
       />
@@ -76,6 +79,13 @@ export function PremadeList({ items, flavorOptions }: Props) {
   const handleDelete = (id: string) => {
     setActionError(null);
     setList((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const handleToggleStock = async (id: string, inStock: boolean) => {
+    setActionError(null);
+    const { error } = await setPremadeStock(id, inStock);
+    if (error) { setActionError(error); return; }
+    setList((prev) => prev.map((item) => item.id === id ? { ...item, availability: inStock ? "in_stock" : "out_of_stock" } : item));
   };
 
   const handleDragEnd = async (event: DragEndEvent) => {
@@ -113,6 +123,7 @@ export function PremadeList({ items, flavorOptions }: Props) {
                   item={item}
                   flavorOptions={flavorOptions}
                   onToggleActive={handleToggleActive}
+                  onToggleStock={handleToggleStock}
                   onDelete={handleDelete}
                 />
               ))}
