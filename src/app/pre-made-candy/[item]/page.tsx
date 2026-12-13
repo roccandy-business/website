@@ -216,9 +216,14 @@ export default async function PremadeItemPage({ params }: PageProps) {
                   width={1200}
                   height={900}
                   sizes="(max-width: 768px) 100vw, 50vw"
-                  className="h-full w-full object-cover"
+                  className={`h-full w-full object-cover ${item.availability === "out_of_stock" ? "grayscale-[50%] brightness-90" : ""}`}
                   priority
                 />
+              ) : null}
+              {item.availability === "out_of_stock" ? (
+                <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <span className="rounded-full border border-[#ef9cb5] bg-white/95 px-4 py-2 text-sm font-semibold text-zinc-800 shadow-sm">Out of stock</span>
+                </span>
               ) : null}
               {item.great_value ? (
                 <span className="pointer-events-none absolute left-3 top-3 z-10 rounded-full bg-[#ff6f95] px-3 py-1 text-xs font-semibold uppercase tracking-wide text-white">

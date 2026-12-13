@@ -164,11 +164,11 @@ export default async function PremadePage() {
                                 width={960}
                                 height={720}
                                 sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, 25vw"
-                                className="h-full w-full object-cover transition duration-300 hover:scale-[1.02]"
+                                className={`h-full w-full object-cover transition duration-300 hover:scale-[1.02] ${item.availability === "out_of_stock" ? "grayscale-[50%] brightness-90" : ""}`}
                               />
                             </Link>
                           ) : null}
-                          {item.availability === "out_of_stock" ? <span className="absolute right-2 top-2 rounded-full bg-white px-3 py-1 text-xs font-semibold text-zinc-800">Out of stock</span> : <AddPremadeToCartButton
+                          {item.availability === "out_of_stock" ? <span className="pointer-events-none absolute inset-0 flex items-center justify-center"><span className="rounded-full border border-[#ef9cb5] bg-white/95 px-4 py-2 text-xs font-semibold text-zinc-800 shadow-sm">Out of stock</span></span> : <AddPremadeToCartButton
                             className="absolute right-2 top-2"
                             item={{
                               premadeId: item.id,
