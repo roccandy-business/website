@@ -66,7 +66,7 @@ Square, Apple Pay, Google Pay, and PayPal availability still depends on provider
 
 ## Admin Behavior
 
-Admin areas cover orders, production, customers/CRM, pre-made products, packaging, labels, flavors, pricing, palette, blocked dates, content pages, FAQs, blog posts, policy pages, analytics summaries, activity, and users. The full-admin homepage includes a live website-change panel for content, product, pricing and packaging edits; it refreshes while open and expands from the five newest entries into the latest 50 matching log records.
+Admin areas cover orders, production, customers/CRM, pre-made products, packaging, labels, flavors, pricing, palette, blocked dates, content pages, FAQs, blog posts, policy pages, analytics summaries, activity, and users. The full-admin homepage includes a live website code-change panel sourced from the default branch's GitHub commit history; it refreshes while open and expands from the five newest commits into the latest 50.
 
 Roles are:
 

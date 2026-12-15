@@ -5,7 +5,7 @@ import { AdminLink } from "./AdminNavigationFeedback";
 import { AdminWebsiteChanges } from "./AdminWebsiteChanges";
 import { buildAdminNavSections, isSeoFocusedUser } from "./adminNavigation";
 import { requireAdminSession } from "@/lib/adminAuth";
-import { isWebsiteActivity, listRecentAdminActivity } from "@/lib/adminActivity";
+import { listRecentWebsiteCodeChanges } from "@/lib/websiteChangeLog";
 import { getCachedTodayHub } from "./adminWorkspaceData";
 import { TodayHub } from "./today/TodayHub";
 
@@ -55,32 +55,29 @@ export default async function AdminHome() {
     );
   }
 
-  const [data, activity] = await Promise.all([
+  const [data, codeChanges] = await Promise.all([
     getCachedTodayHub(),
     session.user.role === "admin"
-      ? listRecentAdminActivity(200)
-          .then((entries) => ({
-            entries: entries.filter(isWebsiteActivity).slice(0, 50),
-            unavailable: false,
-          }))
-          .catch(() => ({ entries: [], unavailable: true }))
+      ? listRecentWebsiteCodeChanges()
+          .then((changes) => ({ changes, unavailable: false }))
+          .catch(() => ({ changes: [], unavailable: true }))
       : Promise.resolve(null),
   ]);
   const name = session.user.name?.trim().split(/\s+/)[0] || "";
   return (
     <div className="space-y-6">
       <TodayHub data={data} name={name} canWrite={session.user.canWrite} />
-      {activity && (
-        activity.unavailable ? (
+      {codeChanges && (
+        codeChanges.unavailable ? (
           <section className="rounded-2xl border border-zinc-200 bg-white p-5">
-            <h2 className="text-sm font-semibold text-zinc-700">Latest website changes</h2>
+            <h2 className="text-sm font-semibold text-zinc-700">Latest website code changes</h2>
             <p className="mt-2 text-sm text-zinc-500">
-              The activity feed is temporarily unavailable. Your work queue is
+              The code-change feed is temporarily unavailable. Your work queue is
               still available above.
             </p>
           </section>
         ) : (
-          <AdminWebsiteChanges entries={activity.entries} />
+          <AdminWebsiteChanges changes={codeChanges.changes} />
         )
       )}
     </div>
