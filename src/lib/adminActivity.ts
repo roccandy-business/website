@@ -195,6 +195,15 @@ export function isNonProductionActivity(entry: AdminActivityEntry) {
   return !isProductionActivity(entry);
 }
 
+/** Changes that can alter what customers see or can buy on the website. */
+export function isWebsiteActivity(entry: AdminActivityEntry) {
+  return (
+    entry.area === "content-seo" ||
+    entry.area === "products" ||
+    entry.area === "commercial"
+  );
+}
+
 export function getChangedFieldLabels(
   before: Record<string, unknown>,
   after: Record<string, unknown>,
