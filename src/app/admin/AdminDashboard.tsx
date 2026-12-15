@@ -1,5 +1,4 @@
 import {
-  CalendarDays,
   CheckCircle2,
   CircleAlert,
   Github,
@@ -116,9 +115,7 @@ export function AdminDashboard({
               <h2 id="production-dates-heading" className="text-sm font-semibold text-zinc-800">Upcoming production dates</h2>
               <p className="mt-1 text-xs text-zinc-500">The next seven days of scheduled production.</p>
             </div>
-            <AdminLink href="/admin/orders" className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:text-emerald-950">
-              <CalendarDays size={14} /> Open schedule
-            </AdminLink>
+            <AdminLink href="/admin/orders" className="text-xs font-semibold text-emerald-800 hover:text-emerald-950">Open schedule</AdminLink>
           </div>
           <div className="grid gap-px bg-zinc-100 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
             {data.agenda.map((day, index) => {
@@ -135,32 +132,8 @@ export function AdminDashboard({
           </div>
         </section>
 
-        <section className={`${panel} p-5`} aria-labelledby="attention-heading">
-          <div className="flex items-start gap-3">
-            <span className="rounded-xl bg-amber-50 p-2 text-amber-700"><CircleAlert size={17} /></span>
-            <div>
-              <h2 id="attention-heading" className="text-sm font-semibold text-zinc-800">What needs checking</h2>
-              <p className="mt-1 text-xs leading-5 text-zinc-500">Open the relevant workspace when you are ready to act.</p>
-            </div>
-          </div>
-          <div className="mt-5 space-y-3 text-sm">
-            <AdminLink href="/admin/orders" className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-3 transition hover:bg-zinc-100">
-              <span><span className="font-medium text-zinc-900">Production scheduling</span><span className="mt-0.5 block text-xs text-zinc-500">{data.counts.schedule} order{data.counts.schedule === 1 ? "" : "s"} to schedule</span></span>
-              <span className="text-lg font-semibold text-zinc-800">{data.counts.schedule}</span>
-            </AdminLink>
-            <AdminLink href="/admin/orders/invoices" className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-3 transition hover:bg-zinc-100">
-              <span><span className="font-medium text-zinc-900">Invoices and payments</span><span className="mt-0.5 block text-xs text-zinc-500">{data.counts.payments} follow-up{data.counts.payments === 1 ? "" : "s"}</span></span>
-              <span className="text-lg font-semibold text-zinc-800">{data.counts.payments}</span>
-            </AdminLink>
-            <AdminLink href="/admin/orders/archived" className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-3 transition hover:bg-zinc-100">
-              <span><span className="font-medium text-zinc-900">Order review</span><span className="mt-0.5 block text-xs text-zinc-500">{data.counts.review} item{data.counts.review === 1 ? "" : "s"} to review</span></span>
-              <span className="text-lg font-semibold text-zinc-800">{data.counts.review}</span>
-            </AdminLink>
-          </div>
-        </section>
+        <AdminRequestsPanel requests={requests} available={requestsAvailable} canWrite={canWrite} />
       </div>
-
-      <AdminRequestsPanel requests={requests} available={requestsAvailable} canWrite={canWrite} />
 
       <AdminWebsiteChanges changes={changes} />
     </div>
