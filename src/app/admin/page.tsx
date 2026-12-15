@@ -7,6 +7,7 @@ import { buildAdminNavSections, isSeoFocusedUser } from "./adminNavigation";
 import { requireAdminSession } from "@/lib/adminAuth";
 import { listRecentWebsiteCodeChanges } from "@/lib/websiteChangeLog";
 import { getPublicWebsiteStatus } from "@/lib/websiteStatus";
+import { listWebsiteRequests } from "@/lib/websiteRequests";
 import { getCachedTodayHub } from "./adminWorkspaceData";
 
 export const metadata: Metadata = { title: "Today | Roc Candy Admin" };
@@ -55,7 +56,7 @@ export default async function AdminHome() {
     );
   }
 
-  const [data, codeChanges, websiteStatus] = await Promise.all([
+  const [data, codeChanges, websiteStatus, requests] = await Promise.all([
     getCachedTodayHub(),
     session.user.role === "admin"
       ? listRecentWebsiteCodeChanges()
@@ -63,6 +64,7 @@ export default async function AdminHome() {
           .catch(() => ({ changes: [], unavailable: true }))
       : Promise.resolve(null),
     getPublicWebsiteStatus(),
+    listWebsiteRequests().then((items) => ({ items, unavailable: false })).catch(() => ({ items: [], unavailable: true })),
   ]);
   return (
     <AdminDashboard
@@ -71,6 +73,9 @@ export default async function AdminHome() {
       codeChangesAvailable={Boolean(codeChanges && !codeChanges.unavailable)}
       websiteOnline={websiteStatus.online}
       websiteCheckedAt={websiteStatus.checkedAt}
+      requests={requests.items}
+      requestsAvailable={!requests.unavailable}
+      canWrite={session.user.canWrite}
     />
   );
 }

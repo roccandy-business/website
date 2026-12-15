@@ -8,7 +8,9 @@ import {
 } from "lucide-react";
 import { AdminLink } from "./AdminNavigationFeedback";
 import { AdminWebsiteChanges } from "./AdminWebsiteChanges";
+import { AdminRequestsPanel } from "./AdminRequestsPanel";
 import type { WebsiteCodeChange } from "@/lib/websiteChangeLog";
+import type { WebsiteRequest } from "@/lib/websiteRequests";
 import type { TodayHubData } from "./today/todayModel";
 
 type SystemStatus = {
@@ -45,12 +47,18 @@ export function AdminDashboard({
   codeChangesAvailable,
   websiteOnline,
   websiteCheckedAt,
+  requests,
+  requestsAvailable,
+  canWrite,
 }: {
   data: TodayHubData;
   changes: WebsiteCodeChange[];
   codeChangesAvailable: boolean;
   websiteOnline: boolean;
   websiteCheckedAt: string;
+  requests: WebsiteRequest[];
+  requestsAvailable: boolean;
+  canWrite: boolean;
 }) {
   const systems: SystemStatus[] = [
     {
@@ -151,6 +159,8 @@ export function AdminDashboard({
           </div>
         </section>
       </div>
+
+      <AdminRequestsPanel requests={requests} available={requestsAvailable} canWrite={canWrite} />
 
       <AdminWebsiteChanges changes={changes} />
     </div>
