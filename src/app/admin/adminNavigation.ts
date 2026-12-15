@@ -330,6 +330,11 @@ export function buildAdminNavSections(
         href: "/admin/activity",
         description: "Who changed what, and when.",
       });
+      adminSection.items.push({
+        label: "Request Notifications",
+        href: "/admin/settings/requests",
+        description: "Email alerts for new feature and fix requests.",
+      });
     }
   }
 

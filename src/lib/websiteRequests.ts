@@ -69,3 +69,17 @@ export async function listWebsiteRequests(limit = 20): Promise<WebsiteRequest[]>
 }
 
 export const WEBSITE_REQUESTS_BUCKET = "website-request-screenshots";
+
+export const DEFAULT_WEBSITE_REQUEST_NOTIFICATION_EMAIL = "joe.conlin@icloud.com";
+
+export async function getWebsiteRequestNotificationRecipient() {
+  const { data, error } = await supabaseAdminClient
+    .from("website_request_notification_settings")
+    .select("recipient_email")
+    .eq("singleton", true)
+    .maybeSingle();
+  if (error || !data?.recipient_email?.trim()) {
+    return DEFAULT_WEBSITE_REQUEST_NOTIFICATION_EMAIL;
+  }
+  return data.recipient_email.trim();
+}

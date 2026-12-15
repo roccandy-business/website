@@ -4,8 +4,10 @@ import { revalidateAdminPath } from "@/lib/adminRevalidation";
 import { logAdminActivity } from "@/lib/adminActivity";
 import { requireAdminWriteAccess } from "@/lib/adminAuth";
 import { supabaseAdminClient } from "@/lib/supabase/admin";
+import { sendEmail } from "@/lib/email";
 import {
   WEBSITE_REQUESTS_BUCKET,
+  getWebsiteRequestNotificationRecipient,
   type WebsiteRequestStatus,
   type WebsiteRequestType,
 } from "@/lib/websiteRequests";
@@ -35,6 +37,36 @@ function requestType(value: string): WebsiteRequestType | null {
 
 function requestStatus(value: string): WebsiteRequestStatus | null {
   return value === "open" || value === "in-progress" || value === "done" ? value : null;
+}
+
+async function notifyOfWebsiteRequest(input: {
+  type: WebsiteRequestType;
+  title: string;
+  details: string;
+  submittedBy: string;
+  hasScreenshot: boolean;
+}) {
+  try {
+    const recipient = await getWebsiteRequestNotificationRecipient();
+    const safeTitle = input.title.replace(/[\r\n]+/g, " ").trim();
+    await sendEmail({
+      to: [recipient],
+      subject: `[Roc Candy] New ${input.type} request: ${safeTitle}`,
+      text: [
+        `A new ${input.type} request was added to the Roc Candy admin dashboard.`,
+        "",
+        `Title: ${input.title}`,
+        `Submitted by: ${input.submittedBy}`,
+        `Screenshot attached in admin: ${input.hasScreenshot ? "Yes" : "No"}`,
+        "",
+        input.details || "No additional details provided.",
+        "",
+        "Open the request board: https://roccandy.com.au/admin",
+      ].join("\n"),
+    });
+  } catch (error) {
+    console.error("Failed to send website request notification:", error);
+  }
 }
 
 export async function createWebsiteRequest(
@@ -97,6 +129,13 @@ export async function createWebsiteRequest(
       summary: `Added ${type} request "${title}".`,
       path: REQUESTS_PATH,
       changedFields: ["Request type", "Title", "Details", ...(screenshotPath ? ["Screenshot"] : [])],
+    });
+    await notifyOfWebsiteRequest({
+      type,
+      title,
+      details,
+      submittedBy: session.user.name?.trim() || session.user.email?.trim() || "Admin",
+      hasScreenshot: Boolean(screenshotPath),
     });
     revalidateAdminPath(REQUESTS_PATH);
     return { error: null, success: "Request added." };
