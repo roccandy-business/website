@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
 import { AdminLink } from "./AdminNavigationFeedback";
-import { AdminWebsiteChanges } from "./AdminWebsiteChanges";
+import { AdminDashboard } from "./AdminDashboard";
 import { buildAdminNavSections, isSeoFocusedUser } from "./adminNavigation";
 import { requireAdminSession } from "@/lib/adminAuth";
 import { listRecentWebsiteCodeChanges } from "@/lib/websiteChangeLog";
+import { getPublicWebsiteStatus } from "@/lib/websiteStatus";
 import { getCachedTodayHub } from "./adminWorkspaceData";
-import { TodayHub } from "./today/TodayHub";
 
 export const metadata: Metadata = { title: "Today | Roc Candy Admin" };
 export const dynamic = "force-dynamic";
@@ -55,31 +55,22 @@ export default async function AdminHome() {
     );
   }
 
-  const [data, codeChanges] = await Promise.all([
+  const [data, codeChanges, websiteStatus] = await Promise.all([
     getCachedTodayHub(),
     session.user.role === "admin"
       ? listRecentWebsiteCodeChanges()
           .then((changes) => ({ changes, unavailable: false }))
           .catch(() => ({ changes: [], unavailable: true }))
       : Promise.resolve(null),
+    getPublicWebsiteStatus(),
   ]);
-  const name = session.user.name?.trim().split(/\s+/)[0] || "";
   return (
-    <div className="space-y-6">
-      <TodayHub data={data} name={name} canWrite={session.user.canWrite} />
-      {codeChanges && (
-        codeChanges.unavailable ? (
-          <section className="rounded-2xl border border-zinc-200 bg-white p-5">
-            <h2 className="text-sm font-semibold text-zinc-700">Latest website code changes</h2>
-            <p className="mt-2 text-sm text-zinc-500">
-              The code-change feed is temporarily unavailable. Your work queue is
-              still available above.
-            </p>
-          </section>
-        ) : (
-          <AdminWebsiteChanges changes={codeChanges.changes} />
-        )
-      )}
-    </div>
+    <AdminDashboard
+      data={data}
+      changes={codeChanges?.changes ?? []}
+      codeChangesAvailable={Boolean(codeChanges && !codeChanges.unavailable)}
+      websiteOnline={websiteStatus.online}
+      websiteCheckedAt={websiteStatus.checkedAt}
+    />
   );
 }
