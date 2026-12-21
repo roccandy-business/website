@@ -535,8 +535,8 @@ function DesignerForm({
   const hasPrePackagingPrice = hasBasePrice || selectedJacketExtrasPrice > 0;
   const designerLinks = (
     <nav aria-label="Switch candy designer" className="order-1 flex shrink-0 items-center">
-      <span className="mr-2 hidden whitespace-nowrap text-[11px] text-zinc-600 @min-[216px]:inline md:mr-1 md:inline md:text-xs">Switch to</span>
-      <div className="grid grid-cols-2 gap-1.5 md:gap-0 md:divide-x md:divide-pink-100">
+      <span className="mr-2 hidden whitespace-nowrap text-[11px] text-zinc-600 @min-[216px]:inline md:inline md:text-xs">Switch to</span>
+      <div className="grid grid-cols-2 gap-1.5">
         {(["text", "weddings", "branded"] as const)
           .filter((type) => type !== orderType)
           .map((type) => (
@@ -558,7 +558,7 @@ function DesignerForm({
                 if (!saved && !window.confirm("This design could not be saved. Switch designers anyway?")) return;
                 window.location.assign(destination);
               }}
-              className="relative inline-flex h-8 w-[68px] items-center justify-center rounded-full bg-white max-md:inset-ring max-md:inset-ring-pink-100 text-[11px] font-semibold capitalize text-[#ae355f] hover:underline focus-visible:outline-pink-600 aria-disabled:cursor-wait aria-disabled:opacity-50 max-md:before:absolute max-md:before:-inset-y-1 min-[360px]:w-[74px] md:h-10 md:w-[88px] md:rounded-none md:bg-transparent md:text-sm"
+              className="relative inline-flex h-8 w-[68px] items-center justify-center rounded-full bg-white inset-ring inset-ring-pink-100 text-[11px] font-semibold capitalize text-[#ae355f] hover:underline focus-visible:outline-pink-600 aria-disabled:cursor-wait aria-disabled:opacity-50 max-md:before:absolute max-md:before:-inset-y-1 min-[360px]:w-[74px] md:h-9 md:w-[92px] md:text-sm"
             >
               {type}
             </a>
@@ -1592,7 +1592,7 @@ function DesignerForm({
         <div ref={priceWrapRef} className="relative mx-auto w-fit max-w-full overflow-visible">
           <div ref={priceStickyRef} className="w-fit max-w-full overflow-visible">
             <div
-              className={`relative w-[calc(100vw-40px)] max-w-[350px] border border-zinc-200 bg-white px-2 pb-1.5 shadow-sm shadow-lg md:w-[520px] md:max-w-none md:p-3 lg:shadow-lg ${
+              className={`relative w-[calc(100vw-40px)] max-w-[350px] border border-zinc-200 bg-white px-2 pb-1.5 shadow-sm shadow-lg md:w-[520px] md:max-w-none md:px-3 md:py-1.5 lg:shadow-lg ${
                 showBreakdown ? "rounded-t-2xl rounded-b-none" : "rounded-2xl"
               }`}
             >
@@ -1685,7 +1685,7 @@ function DesignerForm({
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   {result ? (
                     <div className="space-y-2 text-center sm:text-left">
-                      <div className="flex items-center justify-center gap-2 sm:justify-start">
+                      <div className="flex flex-wrap items-center justify-center gap-x-2 sm:justify-start">
                         <p
                           className="text-2xl font-semibold leading-none"
                           style={{ fontFamily: "var(--font-heading), sans-serif", color: "rgb(63,63,70)" }}
