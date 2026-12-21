@@ -558,7 +558,7 @@ function DesignerForm({
                 if (!saved && !window.confirm("This design could not be saved. Switch designers anyway?")) return;
                 window.location.assign(destination);
               }}
-              className="relative inline-flex h-8 w-[68px] items-center justify-center rounded-full bg-white inset-ring inset-ring-pink-100 text-[11px] font-semibold capitalize text-[#ae355f] hover:underline focus-visible:outline-pink-600 aria-disabled:cursor-wait aria-disabled:opacity-50 max-md:before:absolute max-md:before:-inset-y-1 min-[360px]:w-[74px] md:h-9 md:w-[92px] md:text-sm"
+              className="relative inline-flex h-8 w-[68px] items-center justify-center rounded-full bg-white text-[11px] font-semibold capitalize text-[#ae355f] hover:underline focus-visible:outline-pink-600 aria-disabled:cursor-wait aria-disabled:opacity-50 max-md:before:absolute max-md:before:-inset-y-1 min-[360px]:w-[74px] md:h-9 md:w-[92px] md:text-sm"
             >
               {type}
             </a>
