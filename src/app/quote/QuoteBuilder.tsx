@@ -558,7 +558,7 @@ function DesignerForm({
                 if (!saved && !window.confirm("This design could not be saved. Switch designers anyway?")) return;
                 window.location.assign(destination);
               }}
-              className="relative inline-flex h-8 w-[68px] items-center justify-center rounded-full bg-[#fff1f5] text-[11px] font-semibold capitalize text-[#ae355f] hover:underline focus-visible:outline-pink-600 aria-disabled:cursor-wait aria-disabled:opacity-50 max-md:before:absolute max-md:before:-inset-y-1 min-[360px]:w-[74px] md:h-10 md:w-[88px] md:rounded-none md:bg-transparent md:text-sm"
+              className="relative inline-flex h-8 w-[68px] items-center justify-center rounded-full bg-white max-md:inset-ring max-md:inset-ring-pink-100 text-[11px] font-semibold capitalize text-[#ae355f] hover:underline focus-visible:outline-pink-600 aria-disabled:cursor-wait aria-disabled:opacity-50 max-md:before:absolute max-md:before:-inset-y-1 min-[360px]:w-[74px] md:h-10 md:w-[88px] md:rounded-none md:bg-transparent md:text-sm"
             >
               {type}
             </a>
@@ -1592,12 +1592,12 @@ function DesignerForm({
         <div ref={priceWrapRef} className="relative mx-auto w-fit max-w-full overflow-visible">
           <div ref={priceStickyRef} className="w-fit max-w-full overflow-visible">
             <div
-              className={`relative w-[calc(100vw-40px)] max-w-[350px] border border-zinc-200 bg-white p-2 shadow-sm shadow-lg md:w-[520px] md:max-w-none md:p-3 lg:shadow-lg ${
+              className={`relative w-[calc(100vw-40px)] max-w-[350px] border border-zinc-200 bg-white px-2 pb-1.5 shadow-sm shadow-lg md:w-[520px] md:max-w-none md:p-3 lg:shadow-lg ${
                 showBreakdown ? "rounded-t-2xl rounded-b-none" : "rounded-2xl"
               }`}
             >
               <div className="flex flex-col md:block">
-              <nav className="order-2 mt-1 md:hidden" aria-label="Candy designer progress">
+              <nav className="order-2 md:hidden" aria-label="Candy designer progress">
                 <ol className="grid grid-cols-3 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
                   {[
                     { step: 1 as const, label: "Design", complete: designStepComplete },
