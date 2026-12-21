@@ -175,7 +175,7 @@ The public quote designer does not expose or generate Studio v2 documents.
 The Studio interface is ported from the administrator's supplied HTML: a slim
 left tool rail, central canvas, and right-hand collapsible Whole design, Export,
 Jacket, Colours and Layers sections. Selected layer settings expand inside their
-row. Dragging a grip or layer name changes stacking order, with the frontmost
+row. Dragging a grip, layer name or editable text field vertically changes stacking order, with the frontmost
 layer at the top. The arrow buttons use the same operation. Each completed
 move is one undo step. Studio preserves component order for both legacy and
 advanced jackets. The interface is isolated in a same-origin

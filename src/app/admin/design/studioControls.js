@@ -2167,11 +2167,13 @@ export function mountStudioControls(document, window, bridge) {
     if (visualIndex >= 0) moveLayer(d.layer, state.layers.length - 1 - visualIndex);
   }
   layerList.addEventListener("pointerdown", (e) => {
-    const handle = e.target.closest(".grip, .nm");
+    const handle = e.target.closest(".grip, .nm, textarea.nm-edit");
     if (!handle || e.button !== 0 || !e.isPrimary || layerDrag) return;
+    const textField = handle.matches("textarea");
+    if (textField && e.shiftKey) return;
     const row = handle.closest(".layer");
     const index = Array.from(layerList.children).indexOf(row);
-    layerDrag = { id: e.pointerId, row, layer: state.layers[state.layers.length - 1 - index],
+    layerDrag = { id: e.pointerId, row, textField, layer: state.layers[state.layers.length - 1 - index],
       x: e.clientX, y: e.clientY };
     handle.setPointerCapture(e.pointerId);
   });
@@ -2179,7 +2181,14 @@ export function mountStudioControls(document, window, bridge) {
     const d = layerDrag;
     if (!d || d.id !== e.pointerId) return;
     if (!d.moving) {
-      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
+      const dx = Math.abs(e.clientX - d.x);
+      const dy = Math.abs(e.clientY - d.y);
+      if (Math.hypot(dx, dy) < 5) return;
+      // Horizontal gestures in the editor select characters as usual.
+      if (d.textField && dx > dy) {
+        endLayerDrag(false);
+        return;
+      }
       d.moving = true;
       layerList.focus({ preventScroll: true });
       layerList.setPointerCapture(d.id);
@@ -2251,6 +2260,8 @@ export function mountStudioControls(document, window, bridge) {
         nm.dataset.k = "text";
         nm.spellcheck = false;
         nm.setAttribute("aria-label", "Layer text");
+        nm.title = "Click to edit, drag up or down to reorder";
+        nm.addEventListener("dragstart", (event) => event.preventDefault());
         const fit = () => {
           nm.style.height = "auto";
           nm.style.height = nm.scrollHeight + "px";

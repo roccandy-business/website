@@ -140,6 +140,9 @@ customer communications. Re-open any of these only with a new approved brief.
 
 ## Change log
 
+- 2026-12-21 — Extended Studio layer reordering to the editable text field.
+  Horizontal drags still select text.
+
 - 2026-12-21 — Added single-layer drag reordering in Studio and checked undo,
   redo and saved stacking for legacy and advanced designs. Multi-layer movement
   and alignment remain optional.

@@ -135,6 +135,7 @@ body.present .stage{margin:16px;background:var(--bg);border-color:transparent;al
 .optgroup{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .optgroup input[type=color]{width:36px;height:28px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
 .layer .props{grid-column:1/-1;margin-top:6px;padding:10px 2px 2px;border-top:1px solid var(--line)}
+.layer textarea.nm-edit{touch-action:none}
 .layer .nm-edit{width:100%;min-width:0;resize:none;border:1px solid var(--line);background:var(--soft);border-radius:6px;padding:5px 7px;font:inherit;overflow:hidden;min-height:30px}
 .props .field:last-child{margin-bottom:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -264,7 +265,7 @@ body.present .stage{margin:16px;background:var(--bg);border-color:transparent;al
 
     <section>
       <h2>Layers <button class="btn small" id="dupLayer">Duplicate</button></h2>
-      <div class="note" style="margin:0 0 8px">Drag a grip or layer name to reorder. Top layers appear in front.</div>
+      <div class="note" style="margin:0 0 8px">Drag the grip, name or text field up or down to reorder. Top layers appear in front.</div>
       <ul class="layers" id="layers" tabindex="-1"></ul>
     </section>
   <section><h2>Production &amp; proofs</h2><label for="productionNotes">Production notes (internal only)</label><textarea id="productionNotes" rows="3" style="width:100%"></textarea><div class="pair"><button class="btn small" id="proofPdf">Customer proof</button><button class="btn small" id="exportSvg">Export SVG</button><button class="btn small" id="exportPdf">Export PDF</button></div><details><summary>Production specification</summary><div id="productionSpec"></div></details></section></aside>

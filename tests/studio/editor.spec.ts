@@ -519,3 +519,32 @@ test("cancelling a panel drag leaves the selected text and order alone", async (
   await expect(rows.last().locator(".nm")).toHaveText("Jacket");
   await expect(rows.first().getByLabel("Layer text")).toBeVisible();
 });
+
+test("the whole editable layer field supports vertical dragging and horizontal selection", async ({ page }) => {
+  const ui = studio(page);
+  const field = ui.getByLabel("Layer text");
+  const rows = ui.locator("#layers .layer");
+  await field.fill("STUDIO TEXT\nLINE TWO");
+  await field.click();
+  await expect(field).toBeFocused();
+  await field.press("End");
+  await field.press("!");
+  const value = await field.inputValue();
+  expect(value).toContain("!");
+  await field.evaluate((el) => el.scrollIntoView({block: "center", behavior: "instant"}));
+  await field.hover();
+  const box = (await field.boundingBox())!;
+  await page.mouse.move(box.x + 8, box.y + 29);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 52, box.y + 29, { steps: 6 });
+  await page.mouse.up();
+  expect(await field.evaluate((el: HTMLTextAreaElement) => el.selectionEnd - el.selectionStart)).toBeGreaterThan(0);
+  await field.dragTo(rows.last().locator(".nm"), {
+    sourcePosition: { x: 16, y: 29 },
+  });
+  await expect(rows.last().getByLabel("Layer text")).toHaveValue(value);
+  await field.dragTo(rows.first().locator(".nm"), {
+    sourcePosition: { x: box.width - 8, y: box.height - 8 },
+  });
+  await expect(rows.first().getByLabel("Layer text")).toHaveValue(value);
+});
