@@ -18,6 +18,7 @@ import type {
   PackagingOptionImage,
   SettingsRow,
 } from "@/lib/data";
+import { useDesignerDraft } from "./useDesignerDraft";
 import { CandyPreview } from "./CandyPreview";
 import { resolveSiteDesignerDefaults } from "@/lib/siteDesignerDefaults";
 import { useCart, type CustomCartItem } from "@/components/CartProvider";
@@ -126,7 +127,13 @@ function appendOverlaySvg(baseSvg: SVGSVGElement, overlaySvg: SVGSVGElement) {
   }
 }
 
-export function QuoteBuilder({
+export function QuoteBuilder(props: Props) {
+  const params = useSearchParams();
+  const key = JSON.stringify([params.get("type"), params.get("edit")]);
+  return <DesignerForm key={key} {...props} />;
+}
+
+function DesignerForm({
   categories,
   packagingOptions,
   lidColors,
@@ -259,6 +266,47 @@ export function QuoteBuilder({
   const quantityInputRef = useRef<HTMLInputElement | null>(null);
   const flavorSectionRef = useRef<HTMLDivElement | null>(null);
   const reviewSectionRef = useRef<HTMLDivElement | null>(null);
+
+  const draft = useDesignerDraft(editItemId ? null : initialOrderTypeResolved, {
+    categoryId, selectionType, selectionSize, selectionQtyInput, jarLidColor,
+    labelsOptIn, ingredientLabelsOptIn, labelTypeId, labelCountOverride,
+    ingredientLabelsCountOverride, labelImageUrl, labelFileName,
+    rainbowJacket, pinstripeJacket, twoColourJacket,
+    initialOne, initialTwo, nameOne, nameTwo, customText, orgName, flavor,
+    jacketColorOne, jacketColorTwo, logoUrl, heartColor, textColor,
+  }, (saved) => {
+    setSelectionType(saved.selectionType);
+    setSelectionSize(saved.selectionSize);
+    setSelectionQtyInput(saved.selectionQtyInput);
+    setJarLidColor(saved.jarLidColor);
+    setLabelsOptIn(saved.labelsOptIn);
+    setIngredientLabelsOptIn(saved.ingredientLabelsOptIn);
+    setLabelTypeId(saved.labelTypeId);
+    setLabelCountOverride(saved.labelCountOverride);
+    setIngredientLabelsCountOverride(saved.ingredientLabelsCountOverride);
+    setLabelImageUrl(saved.labelImageUrl);
+    setLabelFileName(saved.labelFileName);
+    setRainbowJacket(saved.rainbowJacket);
+    setPinstripeJacket(saved.pinstripeJacket);
+    setTwoColourJacket(saved.twoColourJacket);
+    setInitialOne(saved.initialOne);
+    setInitialTwo(saved.initialTwo);
+    setNameOne(saved.nameOne);
+    setNameTwo(saved.nameTwo);
+    setCustomText(saved.customText);
+    setOrgName(saved.orgName);
+    setFlavor(flavors.some((item) => item.name === saved.flavor) ? saved.flavor : "");
+    setJacketColorOne(saved.jacketColorOne);
+    setJacketColorTwo(saved.jacketColorTwo);
+    setLogoUrl(saved.logoUrl);
+    setHeartColor(saved.heartColor);
+    setTextColor(saved.textColor);
+  });
+  const draftBusy = !editItemId && (draft.status === "loading" || draft.status === "clearing");
+  const uploading = isOptimisingLabelImage || isOptimisingLogo;
+  const otherDraft = draft.status === "empty"
+    ? ORDER_SUBTYPES[orderType].find((sub) => sub.id === draft.categories[orderType] && sub.id !== categoryId)
+    : undefined;
 
   const capturePreviewSvg = async () => {
     if (typeof window === "undefined") return null;
@@ -494,8 +542,23 @@ export function QuoteBuilder({
           .map((type) => (
             <a
               key={type}
-              href={buildDesignerPath({ orderType: type })}
-              className="inline-flex h-10 w-[68px] items-center justify-center text-[12px] font-semibold capitalize text-[#ae355f] hover:underline focus-visible:outline-pink-600 md:w-[88px] md:text-sm"
+              href={buildDesignerPath({ orderType: type, categoryId: draft.categories[type] })}
+              aria-disabled={uploading}
+              onClick={async (event) => {
+                if (uploading) {
+                  event.preventDefault();
+                  return;
+                }
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                const saving = draft.pending.current;
+                if (!saving && draft.status !== "failed") return;
+                event.preventDefault();
+                const destination = event.currentTarget.href;
+                const saved = saving && await saving.then(() => true, () => false);
+                if (!saved && !window.confirm("This design could not be saved. Switch designers anyway?")) return;
+                window.location.assign(destination);
+              }}
+              className="inline-flex aria-disabled:cursor-wait aria-disabled:opacity-50 h-10 w-[68px] items-center justify-center text-[12px] font-semibold capitalize text-[#ae355f] hover:underline focus-visible:outline-pink-600 md:w-[88px] md:text-sm"
             >
               {type}
             </a>
@@ -506,6 +569,10 @@ export function QuoteBuilder({
   const deriveInitial = (value: string) => (value.trim().charAt(0) || "").toUpperCase();
   const handleSubtypeChange = (nextSubtype: string) => {
     if (nextSubtype === categoryId) return;
+    if (otherDraft?.id === nextSubtype) {
+      window.location.assign(buildDesignerPath({ orderType, categoryId: nextSubtype }));
+      return;
+    }
     hasManualSubtypeRef.current = true;
     if (orderType === "weddings" && nextSubtype === "weddings-initials") {
       setInitialOne(deriveInitial(nameOne || initialOne));
@@ -1509,7 +1576,7 @@ export function QuoteBuilder({
 
 
   return (
-    <div className="relative space-y-6">
+    <div className="relative space-y-6" inert={draftBusy} aria-busy={draftBusy}>
       <section className="pt-10 text-center lg:mx-auto lg:max-w-5xl">
         <TitleTag
           className="site-page-title text-[rgb(146,146,177)]"
@@ -2287,9 +2354,32 @@ export function QuoteBuilder({
             }`}
           >
             <div className="relative z-10">
-              <div>
+              <div className="relative">
                 <h2 className="site-small-title text-zinc-900">Design</h2>
+                {!editItemId && (draft.status === "saved" || draft.status === "failed") && (
+                  <button
+                    type="button"
+                    disabled={uploading}
+                    onClick={draft.startOver}
+                    className="absolute right-0 top-1/2 -translate-y-1/2 py-2 text-xs font-medium text-zinc-600 underline underline-offset-4 hover:text-pink-800"
+                  >
+                    Start over
+                  </button>
+                )}
               </div>
+              {otherDraft && (
+                <a
+                  href={buildDesignerPath({ orderType, categoryId: otherDraft.id })}
+                  className="mt-2 inline-block text-xs text-pink-800 underline underline-offset-4"
+                >
+                  Resume saved design ({otherDraft.label})
+                </a>
+              )}
+              {!editItemId && draft.status === "failed" && (
+                <p role="status" className="mt-2 text-xs text-amber-800">
+                  Your browser could not save this design. Changes may be lost if you leave.
+                </p>
+              )}
               {showSubtype && (
                 <div
                   role="group"
@@ -2599,7 +2689,7 @@ export function QuoteBuilder({
                         showFieldErrors && !logoUrl ? "border-red-500" : "border-zinc-200"
                       }`}
                     >
-                      Choose file (2mb max)
+                      {logoUrl ? "Change file (2mb max)" : "Choose file (2mb max)"}
                     </label>
                   </div>
                   {logoError && <p className="mt-1 text-xs text-red-600">{logoError}</p>}

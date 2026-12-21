@@ -78,6 +78,10 @@ export default async function PrivacyPage() {
             dangerouslySetInnerHTML={{ __html: privacyPage.bodyHtml || "<p>Add privacy policy content in admin.</p>" }}
           />
           <section className="space-y-2 text-sm leading-relaxed">
+            <h2 className="font-semibold">Saved designs</h2>
+            <p>We save one draft per candy type in this browser, including uploaded logos and label artwork. Each draft expires 24 hours after your last change and is removed the next time the designer opens after expiry. On a shared device, use Start over in each designer to clear its draft. This leaves your cart unchanged.</p>
+          </section>
+          <section className="space-y-2 text-sm leading-relaxed">
             <h2 className="font-semibold">Advertising measurement</h2>
             <p>We use the OpenAI advertising pixel to measure visits, product views, cart activity, checkouts, purchases and enquiries from ChatGPT ads. Purchase events include an order reference, currency and value. We do not include your custom candy text, artwork or contact details in these event fields.</p>
           </section>

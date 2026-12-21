@@ -44,6 +44,7 @@ WooCommerce and WordPress are not in any active storefront, checkout, payment-fi
 - The cart is browser-side state in `localStorage`.
 - The designer supports custom text, branded/logo, wedding, palette, packaging, labels, flavor, quantity, date, pickup/delivery, and pricing selections.
 - The floating price bar links directly to the two other candy types in equal, fixed-width slots. Customers select text length or wedding style in the Design section.
+- The public designer keeps one IndexedDB draft per candy type in this browser. Drafts include artwork and configuration, expire 24 hours after the last edit and are pruned when the designer next opens. Switching types resumes the saved subtype. An explicit link to a different subtype offers a resume link until the first edit replaces that draft. Start over clears just the active type. Cart edit URLs bypass draft storage. Pricing is recalculated from current options.
 - The public site enforces its configured product, weight, production-date, and packaging constraints. Admin large-order creation has separate rules.
 - The test promo code and promo input were removed on 2026-08-26. Checkout has no active discount-code mechanism.
 
