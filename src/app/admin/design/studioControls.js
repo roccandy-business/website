@@ -205,7 +205,7 @@ export function mountStudioControls(document, window, bridge) {
   function textMetrics(l) {
     setFont(sctx, l);
     const lines = txt(l).split("\n"),
-      lh = l.size * 1.15;
+      lh = l.size * (l.lineHeight ?? 1.15);
     let w = 0;
     for (const s of lines) w = Math.max(w, lineW(sctx, l, s));
     return { lines, lh, w, h: lh * lines.length };
@@ -476,6 +476,7 @@ export function mountStudioControls(document, window, bridge) {
       font: "Helvetica",
       size: 100,
       spacing: 2,
+      lineHeight: 1.15,
       bold: true,
       italic: false,
       caps: true,
@@ -2278,8 +2279,77 @@ export function mountStudioControls(document, window, bridge) {
       .replace(/</g, "&lt;");
   const rng = (l, k, lab, min, max, step, fmt) =>
     `<div class="field"><label>${lab} <span class="val">${fmt ? fmt(l[k]) : l[k]}</span></label><input aria-label="${lab}" type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${l[k]}"></div>`;
-  const fontSel = (l) =>
-    `<div class="field"><label>Font</label><select aria-label="Font" data-k="font">${FONTS.map((f) => `<option value="${f[0]}"${l.font === f[0] ? " selected" : ""}>${f[1] || f[0]}</option>`).join("")}</select></div>`;
+  const serifFonts = new Set(["Playfair Display", "Cormorant Garamond", "Roboto Slab"]);
+  const fontSel = (l) => {
+    const options = (serif) =>
+      FONTS.filter(([name]) => name !== "Georgia" && serifFonts.has(name) === serif)
+        .map(
+          ([name, label]) =>
+            `<option value="${name}"${l.font === name ? " selected" : ""}>${label || name}</option>`,
+        )
+        .join("");
+    return `<div class="field"><label>Font</label><select aria-label="Font" data-k="font">${options(false)}<optgroup label="Serif">${options(true)}</optgroup></select></div>`;
+  };
+  // Convert licensed local type to portable artwork. Font files never leave this browser.
+  $("#layers").addEventListener("change", async (event) => {
+    const input = event.target;
+    if (!input.matches("[data-local-font]")) return;
+    const layer = cur(),
+      file = input.files?.[0];
+    input.value = "";
+    if (!file || !layer || layer.type !== "text") return;
+    if (file.size > 5000000 || !/\.(ttf|otf|woff2?)$/i.test(file.name))
+      return toast("Choose a TTF, OTF or WOFF font under 5 MB.");
+    if (state.layers.length >= 20) return toast("Remove a layer before adding lettering.");
+    const family = "Local" + Date.now();
+    let face;
+    try {
+      face = await new FontFace(family, await file.arrayBuffer()).load();
+      document.fonts.add(face);
+      if (cur() !== layer) return;
+      const lines = txt(layer).split("\n"),
+        canvas = document.createElement("canvas"),
+        ctx = canvas.getContext("2d");
+      const size = 260,
+        step = (layer.lineHeight ?? 1.15) * size;
+      const prepare = () => {
+        ctx.font = size + "px " + family;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = layer.color;
+        ctx.letterSpacing = (layer.spacing * size) / layer.size + "px";
+      };
+      prepare();
+      const width = Math.max(...lines.map((line) => ctx.measureText(line).width)) + size;
+      const height = step * (lines.length - 1) + size * 2;
+      const scale = Math.min(1, 4000 / Math.max(width, height));
+      canvas.width = Math.ceil(width * scale);
+      canvas.height = Math.ceil(height * scale);
+      prepare();
+      ctx.scale(scale, scale);
+      lines.forEach((line, i) => ctx.fillText(line, width / 2, size + i * step));
+      const img = canvas;
+      touch("local-font" + layer.id);
+      layer.visible = false;
+      addLayer({
+        ...base(),
+        type: "image",
+        name: file.name.replace(/\.[^.]+$/, "") + " lettering",
+        img,
+        x: layer.x,
+        y: layer.y,
+        rot: layer.rot,
+        clip: layer.clip,
+        scale: layer.size / (size * scale),
+      });
+      toast("Font artwork added. Original text hidden for editing.");
+    } catch {
+      toast("Unable to use this font. Try a different file.");
+    } finally {
+      if (face) document.fonts.delete(face);
+    }
+  });
+
   const chk = (l, k, lab) =>
     `<label><input type="checkbox" data-k="${k}"${l[k] ? " checked" : ""}> ${lab}</label>`;
   function propsHTML(l) {
@@ -2287,8 +2357,10 @@ export function mountStudioControls(document, window, bridge) {
     if (l.type === "text")
       h +=
         fontSel(l) +
+        '<label class="field">Use a local font as artwork<input type="file" data-local-font accept=".ttf,.otf,.woff,.woff2" style="width:100%"></label><div class="sub">Choose a licensed font to create an image of this text. The editable original is hidden.</div>' +
         rng(l, "size", "Size", 20, 320, 1) +
         rng(l, "spacing", "Letter spacing", -4, 40, 1) +
+        rng(l, "lineHeight", "Line spacing", 0.75, 2, 0.05) +
         `<div class="checks">${chk(l, "bold", "Bold")}${chk(l, "italic", "Italic")}${chk(l, "caps", "CAPITALS")}</div>` +
         rng(l, "rot", "Rotation", -180, 180, 1, (v) => v + "°");
     if (l.type === "arc")

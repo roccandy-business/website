@@ -77,6 +77,10 @@ export default async function PrivacyPage() {
             className="site-rich-content text-sm leading-relaxed"
             dangerouslySetInnerHTML={{ __html: privacyPage.bodyHtml || "<p>Add privacy policy content in admin.</p>" }}
           />
+          <section className="space-y-2 text-sm leading-relaxed">
+            <h2 className="font-semibold">Advertising measurement</h2>
+            <p>We use the OpenAI advertising pixel to measure visits, product views, cart activity, checkouts, purchases and enquiries from ChatGPT ads. Purchase events include an order reference, currency and value. We do not include your custom candy text, artwork or contact details in these event fields.</p>
+          </section>
           {faqSection ? <PageFaqSection heading={faqSection.heading} items={faqSection.items} /> : null}
         </div>
       </div>

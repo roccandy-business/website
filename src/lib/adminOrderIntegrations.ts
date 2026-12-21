@@ -1,6 +1,5 @@
 import { getPackagingOptions, type OrderRow, type PackagingOption } from "@/lib/data";
 import { defaultSquareInvoiceNumber, squareInvoiceNumberWithSuffix } from "@/lib/squareInvoiceNumbers";
-import { DIRECT_DEPOSIT_PDF_PAYMENT_METHOD_LABEL } from "@/lib/invoiceDelivery";
 
 export { DIRECT_DEPOSIT_PDF_PAYMENT_METHOD_LABEL } from "@/lib/invoiceDelivery";
 
@@ -31,6 +30,7 @@ export type AdminIntegrationOrder = Pick<
   | "admin_batch_weights_kg"
   | "payment_method"
   | "notes"
+  | "po_number"
   | "customer_note"
   | "square_invoice_title"
   | "square_customer_id"
@@ -41,6 +41,7 @@ export type AdminIntegrationOrder = Pick<
 export type AdminInvoiceOrderInput = AdminIntegrationOrder & {
   invoiceOrders?: AdminIntegrationOrder[];
   invoiceDueDays?: number | null;
+  balanceOnly?: boolean;
 };
 
 type SquareConfig = {
@@ -274,6 +275,7 @@ async function invoiceOrderDescription(order: AdminIntegrationOrder) {
 
 async function invoiceDescription(order: AdminInvoiceOrderInput) {
   const invoiceOrders = invoiceOrdersFor(order);
+  if (order.balanceOnly) return [order.po_number && `Purchase order: ${order.po_number}`, order.customer_note].filter(Boolean).join("\n");
   const orderDescription = await invoiceOrderDescription(order);
   const groupedOrderDescriptions =
     invoiceOrders.length > 1
@@ -285,6 +287,7 @@ async function invoiceDescription(order: AdminInvoiceOrderInput) {
         )
       : null;
   return [
+    ...(order.po_number?.trim() ? [`Purchase order: ${order.po_number.trim()}`] : []),
     order.customer_note?.trim() ?? "",
     groupedOrderDescriptions ? "Thank you for your orders:" : `Thank you for your order: ${orderDescription}`,
     ...(groupedOrderDescriptions ?? []),
@@ -696,7 +699,7 @@ async function cancelSquareInvoice(invoiceId: string, invoiceVersion: number) {
   return data.invoice;
 }
 
-async function publishSquareInvoice(invoiceId: string, invoiceVersion: number, orderId: string, idempotencySuffix?: string) {
+export async function publishSquareInvoice(invoiceId: string, invoiceVersion: number, orderId: string, idempotencySuffix?: string) {
   const data = await squareRequest<{ invoice?: SquareInvoice }>(
     `/v2/invoices/${encodeURIComponent(invoiceId)}/publish`,
     {

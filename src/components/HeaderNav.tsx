@@ -12,7 +12,7 @@ const SHOP_LINKS = [
   { label: "Wedding", href: "/design/wedding-candy" },
   { label: "Text", href: "/design/custom-text-candy" },
   { label: "Branded", href: "/design/branded-logo-candy" },
-  { label: "Ready Now", href: "/pre-made-candy" },
+  { label: "Premade", href: "/pre-made-candy" },
 ] as const;
 
 const PAGE_LINKS = [

@@ -1,3 +1,9 @@
+import { websiteBalance } from "@/lib/websiteBalance";
+import {
+  retryWebsiteBalance,
+  sendWebsiteBalance,
+  retryAdminSquareInvoiceDraft,
+} from "../actions";
 import { AdminLink as Link } from "@/app/admin/AdminNavigationFeedback";
 import { OrderReturnLink } from "../OrderReturnLink";
 import { redirect } from "next/navigation";
@@ -24,8 +30,15 @@ import { adminOrderRemakeHref } from "@/lib/adminOrderRemake";
 import { OrderSummary } from "./OrderSummary";
 import { OrderCommunicationHistory } from "../OrderCommunicationHistory";
 import { perthDate } from "../../stats-v2/statsModel";
-import { loadAdminOrderDraft, listAdminOrderDrafts } from "@/lib/adminOrderDraftStore";
-import { adminDraftHref, draftFormOrderDefaults, orderDraftSourceFingerprint } from "@/lib/adminOrderDrafts";
+import {
+  loadAdminOrderDraft,
+  listAdminOrderDrafts,
+} from "@/lib/adminOrderDraftStore";
+import {
+  adminDraftHref,
+  draftFormOrderDefaults,
+  orderDraftSourceFingerprint,
+} from "@/lib/adminOrderDrafts";
 
 export const revalidate = 0;
 export const dynamic = "force-dynamic";
@@ -76,11 +89,20 @@ export default async function AdminOrderDetailPage({
 
   const order = await loadOrder(rawId);
   if (!order) redirect("/admin/orders");
+  const balance = websiteBalance(order);
   const editing = resolvedSearchParams?.edit === "1" && session.user.canWrite;
   const savedDrafts = await listAdminOrderDrafts();
-  const pendingDraft = savedDrafts.find(draft => draft.source_order_id === order.id);
-  const draft = resolvedSearchParams?.draft ? await loadAdminOrderDraft(resolvedSearchParams.draft) : null;
-  if (resolvedSearchParams?.draft && (!draft || draft.source_order_id !== order.id || draft.discarded_at)) redirect(`/admin/orders/${order.id}`);
+  const pendingDraft = savedDrafts.find(
+    (draft) => draft.source_order_id === order.id,
+  );
+  const draft = resolvedSearchParams?.draft
+    ? await loadAdminOrderDraft(resolvedSearchParams.draft)
+    : null;
+  if (
+    resolvedSearchParams?.draft &&
+    (!draft || draft.source_order_id !== order.id || draft.discarded_at)
+  )
+    redirect(`/admin/orders/${order.id}`);
   if (draft?.completed_at) redirect(`/admin/orders/${order.id}`);
 
   const [
@@ -106,17 +128,24 @@ export default async function AdminOrderDetailPage({
     getOrderSlots(),
     getLabelTypes(),
   ]);
-  const { data:fullInvoiceOrders,error:invoiceOrdersError } = order.square_invoice_id ? await supabaseAdminClient.from("orders").select("*").eq("square_invoice_id",order.square_invoice_id) : {data:[],error:null};
-  if(invoiceOrdersError) throw new Error("Unable to load linked invoice orders.");
+  const { data: fullInvoiceOrders, error: invoiceOrdersError } =
+    order.square_invoice_id
+      ? await supabaseAdminClient
+          .from("orders")
+          .select("*")
+          .eq("square_invoice_id", order.square_invoice_id)
+      : { data: [], error: null };
+  if (invoiceOrdersError)
+    throw new Error("Unable to load linked invoice orders.");
   const invoiceGroupOrders = order.square_invoice_id
     ? (fullInvoiceOrders as OrderRow[]).sort((a, b) => {
-          const aNumber = a.order_number ?? "";
-          const bNumber = b.order_number ?? "";
-          return (
-            aNumber.localeCompare(bNumber) ||
-            a.created_at.localeCompare(b.created_at)
-          );
-        })
+        const aNumber = a.order_number ?? "";
+        const bNumber = b.order_number ?? "";
+        return (
+          aNumber.localeCompare(bNumber) ||
+          a.created_at.localeCompare(b.created_at)
+        );
+      })
     : [];
   const toastTone =
     resolvedSearchParams?.toast === "error"
@@ -173,6 +202,99 @@ export default async function AdminOrderDetailPage({
         </div>
       </div>
 
+      {!editing &&
+        (balance !== 0 ||
+          order.balance_request ||
+          order.balance_confirmation_pending) && (
+          <section className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+            <p>
+              Paid ${Number(order.website_paid_total).toFixed(2)} · Revised
+              total ${Number(order.total_price).toFixed(2)}
+            </p>
+            {balance < 0 && (
+              <p>
+                Review a refund of ${(-balance / 100).toFixed(2)}. No automatic
+                refund has been made.
+              </p>
+            )}
+            {order.balance_confirmation_pending && (
+              <p>
+                Payment received. Check the email history before resending the
+                confirmation.
+              </p>
+            )}
+            {order.balance_request &&
+              order.balance_invoice_id &&
+              !order.balance_invoice_url &&
+              session.user.canWrite && (
+                <form action={retryWebsiteBalance}>
+                  <input type="hidden" name="order_id" value={order.id} />
+                  <input
+                    type="hidden"
+                    name="invoice_id"
+                    value={order.balance_invoice_id}
+                  />
+                  <button className="underline">
+                    Retry sending existing Square draft
+                  </button>
+                </form>
+              )}
+            {order.balance_request ? (
+              <p>
+                Check Square for the outstanding request{" "}
+                {order.balance_invoice_id || order.balance_request}.
+                {order.balance_invoice_url && (
+                  <a
+                    className="ml-2 underline"
+                    href={order.balance_invoice_url}
+                  >
+                    View invoice
+                  </a>
+                )}
+              </p>
+            ) : (
+              balance > 0 &&
+              session.user.canWrite &&
+              order.customer_email && (
+                <form action={sendWebsiteBalance}>
+                  <input type="hidden" name="order_id" value={order.id} />
+                  <input
+                    type="hidden"
+                    name="recipient"
+                    value={order.customer_email}
+                  />
+                  <input type="hidden" name="cents" value={balance} />
+                  <button className="mt-2 rounded bg-emerald-800 px-3 py-2 text-white">
+                    Send ${(balance / 100).toFixed(2)} payment link to{" "}
+                    {order.customer_email}
+                  </button>
+                </form>
+              )
+            )}
+          </section>
+        )}
+      {order.balance_payments?.map((payment) => (
+        <p key={payment.invoiceId} className="text-sm">
+          Additional payment ${(payment.cents / 100).toFixed(2)} · Square{" "}
+          {payment.invoiceId} · {payment.paidAt.slice(0, 10)}
+        </p>
+      ))}
+      {!editing && order.square_invoice_error && !order.square_invoice_id && (
+        <div className="rounded-lg bg-amber-50 p-3 text-sm">
+          <p>{order.square_invoice_error}</p>
+          {session.user.canWrite &&
+            !order.paid_at &&
+            (!order.invoice_retry_group?.length ||
+              order.invoice_retry_group[0] === order.id) && (
+              <form action={retryAdminSquareInvoiceDraft}>
+                <input type="hidden" name="order_id" value={order.id} />
+                <button className="mt-2 font-semibold underline">
+                  Retry invoice creation
+                </button>
+              </form>
+            )}
+        </div>
+      )}
       {toastTone && toastMessage ? (
         <p
           className={`rounded-lg border px-3 py-2 text-sm font-semibold ${
@@ -217,8 +339,28 @@ export default async function AdminOrderDetailPage({
         </div>
       ) : null}
 
-      {pendingDraft && !draft ? <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">This order has saved draft changes — not sent to customer. <Link href={adminDraftHref(pendingDraft)} className="font-semibold underline">Resume draft</Link></p> : null}
-      {draft && draft.source_fingerprint !== orderDraftSourceFingerprint(order) ? <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">The live order changed after this draft was started. Saving is blocked to protect those changes. Compare the draft with the live order, then discard and start a fresh edit.</p> : null}
+      {pendingDraft && !draft ? (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+          This order has saved draft changes — not sent to customer.{" "}
+          <Link
+            href={adminDraftHref(pendingDraft)}
+            className="font-semibold underline"
+          >
+            Resume draft
+          </Link>
+        </p>
+      ) : null}
+      {draft &&
+      draft.source_fingerprint !== orderDraftSourceFingerprint(order) ? (
+        <p
+          role="alert"
+          className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800"
+        >
+          The live order changed after this draft was started. Saving is blocked
+          to protect those changes. Compare the draft with the live order, then
+          discard and start a fresh edit.
+        </p>
+      ) : null}
       {editing ? (
         <>
           <div className="grid gap-3 md:grid-cols-4">
@@ -229,7 +371,13 @@ export default async function AdminOrderDetailPage({
               <p className="mt-1 text-sm font-semibold text-zinc-900">
                 {formatMoney(order.total_price)}
               </p>
-              {Number(order.admin_complexity_charge)>0 && <p className="mt-1 text-xs text-zinc-500">Design complexity: {formatMoney(order.admin_complexity_charge)} included before discounts/overrides</p>}
+              {Number(order.admin_complexity_charge) > 0 && (
+                <p className="mt-1 text-xs text-zinc-500">
+                  Design complexity:{" "}
+                  {formatMoney(order.admin_complexity_charge)} included before
+                  discounts/overrides
+                </p>
+              )}
             </div>
             <div className="rounded-xl border border-zinc-200 bg-white p-3">
               <p className="text-[10px] uppercase tracking-[0.18em] text-zinc-400">
@@ -258,9 +406,12 @@ export default async function AdminOrderDetailPage({
           </div>
 
           <NewOrderForm
+            labelTypes={labelTypes}
             key={draft?.id ?? order.id}
             initialDraft={draft}
-            sourceOrderFingerprint={draft?.source_fingerprint ?? orderDraftSourceFingerprint(order)}
+            sourceOrderFingerprint={
+              draft?.source_fingerprint ?? orderDraftSourceFingerprint(order)
+            }
             categories={categories}
             packagingOptions={packagingOptions}
             flavors={flavors}

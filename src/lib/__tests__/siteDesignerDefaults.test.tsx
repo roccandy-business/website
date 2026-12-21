@@ -51,7 +51,7 @@ describe("public designer defaults in Design Studio", () => {
     ["A", 251],
     ["ABC", 205],
     ["CANDY", 172],
-    ["SWEETS", 132],
+    ["SWEETS", 143],
   ] as const)(
     "imports %s at the public designer's %ipx short-text size and spacing",
     (text, fontSize) => {
@@ -86,8 +86,8 @@ describe("public designer defaults in Design Studio", () => {
       "straight",
       "straight",
     ]);
-    expect(pixels(stacked.layers[0].y - 50)).toBeCloseTo(-105, 2);
-    expect(pixels(stacked.layers[1].y - 50)).toBeCloseTo(105, 2);
+    expect(pixels(stacked.layers[0].y - 50)).toBeCloseTo(-82, 2);
+    expect(pixels(stacked.layers[1].y - 50)).toBeCloseTo(82, 2);
     const arcs = designFromOrder({
       category_id: "custom-7-14",
       design_text: "ELEPHANT ROCKS",
@@ -185,4 +185,12 @@ describe("public designer defaults in Design Studio", () => {
     );
     expect(svg).not.toContain("<text");
   });
+});
+
+it("allows 8 + 8 on admin arcs while the public input remains limited to fourteen", async () => {
+  const {sanitizeAdminText,sanitizeCustomTextInput} = await import("@/app/quote/quoteBuilderShared");
+  const value = "ABCDEFGH IJKLMNOP";
+  expect(sanitizeAdminText(value)).toBe(value);
+  expect(sanitizeCustomTextInput(value,"long")).toBe("ABCDEFGH IJKLMN");
+  expect(designFromOrder({category_id:"custom-7-14",design_text:value}).layers.map(l=>l.text)).toEqual(["ABCDEFGH","IJKLMNOP"]);
 });

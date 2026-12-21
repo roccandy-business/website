@@ -83,11 +83,8 @@ describe("buildAdminOrderSummaryEmailPayload", () => {
     expect(summary.customDetails?.fillColour).toBe("White");
     expect(summary.customDetails?.pinstripeColour).toBe("Red");
     expect(summary.customDetails?.imageDataUrl).toMatch(/^data:image\/png;base64,/);
-    const url = new URL(summary.customDetails!.imageUrl!);
-    expect(url.searchParams.get("fillColor")).toBe("#ffffff");
-    expect(url.searchParams.get("pinstripeColor")).toBe("#ff0000");
-    expect(url.searchParams.get("showPinstripe")).toBe("1");
-    expect(url.searchParams.get("mode")).toBe("two_colour");
+    expect(summary.customDetails!.imageUrl).toBe(summary.customDetails!.imageDataUrl);
+    expect(summary.customDetails!.fallbackImageUrl).toBeNull();
   });
 
   it("builds separate custom detail blocks for multiple custom order rows", async () => {
@@ -151,7 +148,7 @@ describe("buildAdminOrderSummaryEmailPayload", () => {
     expect(summary.customDetails?.orderNumber).toBe("0008-a");
   });
 
-  it("builds admin fallback candy previews with branded and wedding display inputs", async () => {
+  it("renders faceted branded and wedding resends with the logo embedded", async () => {
     process.env.SITE_URL = "https://roccandy.test";
     const { buildAdminOrderSummaryEmailPayload } = await import("@/lib/orderEmailSummary");
 
@@ -166,7 +163,7 @@ describe("buildAdminOrderSummaryEmailPayload", () => {
           total_price: 100,
           category_id: "branded",
           design_type: "branded",
-          logo_url: "https://cdn.test/logo.png",
+          logo_url: "data:image/png;base64," + (await sharp({create:{width:80,height:80,channels:3,background:"#00ff00"}}).png().toBuffer()).toString("base64"),
           jacket_type: "two_colour_pinstripe",
           jacket_color_one: "#ff0000",
           jacket_color_two: "#ffffff",
@@ -192,16 +189,13 @@ describe("buildAdminOrderSummaryEmailPayload", () => {
       paymentAmount: 180,
     });
 
-    const [brandedPreview, weddingPreview] = summary.customDetailsList.map((detail) => new URL(detail.imageUrl ?? ""));
-
-    expect(brandedPreview.pathname).toBe("/api/preview/candy-image");
-    expect(brandedPreview.searchParams.get("logoUrl")).toBe("https://cdn.test/logo.png");
-    expect(brandedPreview.searchParams.get("mode")).toBe("two_colour");
-    expect(brandedPreview.searchParams.get("showPinstripe")).toBe("1");
-    expect(weddingPreview.searchParams.get("showHeart")).toBe("1");
-    expect(weddingPreview.searchParams.get("isInitials")).toBe("1");
-    expect(weddingPreview.searchParams.get("lineOne")).toBe("A");
-    expect(weddingPreview.searchParams.get("lineTwo")).toBe("B");
+    for (const detail of summary.customDetailsList) {
+      const png = Buffer.from(detail.imageDataUrl!.split(",")[1], "base64");
+      expect(await sharp(png).metadata()).toMatchObject({ width:1418,height:1040 });
+      expect(detail.fallbackImageUrl).toBeNull();
+    }
+    const pixels = await sharp(Buffer.from(summary.customDetailsList[0].imageDataUrl!.split(",")[1],"base64")).removeAlpha().raw().toBuffer();
+    expect(pixels.includes(Buffer.from([0,255,0,0,255,0]))).toBe(true);
   });
 
   it("does not prefer shell-only captured SVG previews for branded logo orders", async () => {
@@ -232,10 +226,8 @@ describe("buildAdminOrderSummaryEmailPayload", () => {
       customPreviews: [{ orderNumber: "0012", previewSvg: "<svg viewBox=\"0 0 10 10\"></svg>" }],
     });
 
-    const brandedPreview = new URL(summary.customDetails?.imageUrl ?? "");
-
-    expect(brandedPreview.pathname).toBe("/api/preview/candy-image");
-    expect(brandedPreview.searchParams.get("logoUrl")).toBe("https://cdn.test/logo.png");
+    expect(summary.customDetails?.imageUrl).toBeNull();
+    expect(summary.customDetails?.fallbackImageUrl).toBeNull();
     expect(summary.customDetails?.imageDataUrl).toBeNull();
   });
 
@@ -280,6 +272,7 @@ describe("buildAdminOrderSummaryEmailPayload", () => {
     { count: 0, type: "label-1", image: "https://cdn.test/label.png", expectedLabel: "No", expectedImage: null },
     { count: "0", type: "label-1", image: "https://cdn.test/label.png", expectedLabel: "No", expectedImage: null },
     { count: 20, type: "label-1", image: "https://cdn.test/label.png", expectedLabel: "Circle 30mm", expectedImage: "https://cdn.test/label.png" },
+    { count: 200, type: null, image: null, expectedLabel: "200 custom labels", expectedImage: null },
     { count: 200, type: null, image: "https://cdn.test/label.png", expectedLabel: "Artwork attached", expectedImage: "https://cdn.test/label.png" },
     { count: "20", type: "label-1", image: null, expectedLabel: "Circle 30mm", expectedImage: null },
     { count: -1, type: "label-1", image: "https://cdn.test/label.png", expectedLabel: "No", expectedImage: null },

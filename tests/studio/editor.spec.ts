@@ -6,6 +6,7 @@ const studio = (page: Page) =>
   page.frameLocator('iframe[title="Roc Candy Mockup Studio"]');
 async function ready(page: Page, url = "/") {
   await page.goto(url);
+  await studio(page).locator(".layer .nm").first().click();
   await expect(studio(page).getByLabel("Layer text")).toBeVisible();
   await expect(studio(page).locator("#canonical svg path")).not.toHaveCount(0);
 }
@@ -99,10 +100,10 @@ test("saves complete lettering, curved layers, complex jackets and their colour 
 }) => {
   const ui = studio(page);
   await ui.getByLabel("Layer text").fill("THANK YOU KARRI");
-  await ui.locator("#jStyle").selectOption("pin");
+  await ui.locator("#jStyle").selectOption("segmented");
   await ui.locator("#jSeg").selectOption("12");
   await range(ui, "#jRing", ".25");
-  await range(ui, "#jGap", ".30");
+
   await ui.locator("#jCols").selectOption("3");
   await ui.locator("[data-add=arctop]").click();
   await ui.getByLabel("Layer text").fill("TOP NAME");
@@ -117,16 +118,14 @@ test("saves complete lettering, curved layers, complex jackets and their colour 
   expect(saved.jacket.advanced).toMatchObject({
     segments: 12,
     ring: 0.25,
-    gap: 0.3,
   });
   expect(saved.jacket.colours).toHaveLength(3);
   await expect(ui.locator("#productionSpec")).toContainText(
     "clockwise from 12",
   );
-  await expect(ui.locator("#canonical [data-advanced-jacket]")).toHaveAttribute(
-    "data-advanced-jacket",
-    "12",
-  );
+  await expect(
+    ui.locator("#canonical [data-advanced-jacket]:has(> :not(defs))").first(),
+  ).toHaveAttribute("data-advanced-jacket", "12");
 });
 test("colour targets, custom swatches, background, design size and presentation are integrated", async ({
   page,
@@ -165,9 +164,9 @@ test("edits image pixels on the stage with selections, splits, eraser and undo",
   });
   await expect(ui.locator("#maskActs")).toBeVisible();
   await ui.locator("#maskCopy").click();
-  await expect(ui.locator(".layer")).toHaveCount(3);
+  await expect(ui.locator(".layer")).toHaveCount(5);
   await ui.locator("#undo").click();
-  await expect(ui.locator(".layer")).toHaveCount(2);
+  await expect(ui.locator(".layer")).toHaveCount(4);
   await ui.locator("[data-tool=erase]").click();
   await ui.locator("#ov").click({
     position: { x: (545 / 1772) * box.width, y: (660 / 1300) * box.height },
@@ -191,7 +190,7 @@ test("paints the actual shared jacket, exports it, and can undo the stroke", asy
     steps: 5,
   });
   await page.mouse.up();
-  await expect(ui.locator(".layer")).toHaveCount(2);
+  await expect(ui.locator(".layer")).toHaveCount(4);
   const saved = await apply(page);
   expect(saved.layers[0]).toMatchObject({ surface: "jacket", frame: "scene" });
   expect(saved.layers[0].image).toMatch(/^candy-asset:/);
@@ -200,7 +199,7 @@ test("paints the actual shared jacket, exports it, and can undo the stroke", asy
   const file = await download;
   expect((await readFile((await file.path())!)).length).toBeGreaterThan(1000);
   await ui.locator("#undo").click();
-  await expect(ui.locator(".layer")).toHaveCount(1);
+  await expect(ui.locator(".layer")).toHaveCount(3);
 });
 test("native uploads, blank-label editing and cropped JPEG/project round trips preserve resolution", async ({
   page,
@@ -208,7 +207,9 @@ test("native uploads, blank-label editing and cropped JPEG/project round trips p
   const ui = studio(page);
   await label(page, 3000, 1000);
   await ui.locator("#jEye").click();
-  await expect(ui.locator("#canonical [data-advanced-jacket]")).toHaveCount(0);
+  await expect(
+    ui.locator("#canonical [data-advanced-jacket]:has(> :not(defs))"),
+  ).toHaveCount(0);
   await ui.locator("#expCrop").check();
   await ui.locator("#expFmt").selectOption("jpeg");
   const download = page.waitForEvent("download");
@@ -227,7 +228,7 @@ test("native uploads, blank-label editing and cropped JPEG/project round trips p
     mimeType: "application/json",
     buffer: project,
   });
-  await expect(ui.locator(".layer")).toHaveCount(2);
+  await expect(ui.locator(".layer")).toHaveCount(4);
   const saved = await apply(page);
   expect(saved.layers[1]).toMatchObject({
     imageWidth: 3000,
@@ -261,6 +262,9 @@ test("library save cannot silently discard unapplied artwork and recovery surviv
   await page
     .getByRole("button", { name: "Restore draft", exact: true })
     .click();
+  await studio(page)
+    .getByRole("button", { name: "KEEP THIS ARTWORK", exact: true })
+    .click();
   await expect(studio(page).getByLabel("Layer text")).toHaveValue(
     "KEEP THIS ARTWORK",
   );
@@ -282,6 +286,9 @@ test("scopes recovery by order and preserves original documents when opened", as
     .getByRole("button", { name: "Recovered work", exact: true })
     .click();
   await page.getByRole("button", { name: "Restore draft" }).click();
+  await studio(page)
+    .getByRole("button", { name: "ORDER A", exact: true })
+    .click();
   await expect(studio(page).getByLabel("Layer text")).toHaveValue("ORDER A");
 });
 test("retains legacy geometry and supports a narrow workspace", async ({
@@ -290,7 +297,7 @@ test("retains legacy geometry and supports a narrow workspace", async ({
   await ready(page, "/?legacy");
   await expect(studio(page).locator("#jStyle")).toHaveValue("legacy");
   await expect(
-    studio(page).locator("#canonical [data-advanced-jacket]"),
+    studio(page).locator("#canonical [data-advanced-jacket]:has(> :not(defs))"),
   ).toHaveCount(0);
   const saved = await apply(page);
   expect(saved.schemaVersion).toBe(1);
@@ -422,8 +429,32 @@ test("opens data-only prototype projects into the shared renderer", async ({
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(project)),
   });
+  await ui
+    .getByRole("button", { name: "THANK YOU KARRI", exact: true })
+    .click();
   await expect(ui.getByLabel("Layer text")).toHaveValue("THANK YOU KARRI");
   const saved = await apply(page);
   expect(saved.jacket.advanced.segments).toBe(6);
   expect(saved.layers[0].curve).toBe("up");
+});
+
+test("persists multiline spacing and creates a local font artwork copy", async ({
+  page,
+}) => {
+  const ui = studio(page);
+  await ui.getByLabel("Layer text").fill("THANK\nYOU");
+  await range(ui, '[data-k="lineHeight"]', "0.95");
+  await ui
+    .locator("[data-local-font]")
+    .setInputFiles("public/design-fonts/RobotoSlab.ttf");
+  await expect(
+    ui.getByText("RobotoSlab lettering", { exact: true }),
+  ).toBeVisible();
+  const saved = await apply(page);
+  expect(saved.layers[0]).toMatchObject({
+    lineHeight: 0.95,
+    visible: false,
+    font: "site",
+  });
+  expect(saved.layers[1].image).toMatch(/^candy-asset:/);
 });

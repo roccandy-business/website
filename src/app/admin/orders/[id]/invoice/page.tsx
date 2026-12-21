@@ -378,7 +378,10 @@ export default async function AdminInvoiceReviewPage({
                 </div>
               </div>
 
-              <label className="block text-xs uppercase tracking-[0.2em] text-zinc-500">
+              <label className="block text-sm">Purchase order number
+              <input className="mt-1 block w-full rounded-lg border p-2" name="po_number" disabled={isAlreadySent} maxLength={80} defaultValue={primaryOrder.po_number ?? ""} />
+            </label>
+            <label className="block text-xs uppercase tracking-[0.2em] text-zinc-500">
                 Customer note
                 <textarea
                   name="customer_note"

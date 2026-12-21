@@ -73,7 +73,14 @@ describe("analyticsEvents", () => {
     trackBeginCheckout({
       currency: "AUD",
       value: 43,
-      items: [{ item_id: "premade-1", item_name: "Premade Candy", price: 43, quantity: 1 }],
+      items: [
+        {
+          item_id: "premade-1",
+          item_name: "Premade Candy",
+          price: 43,
+          quantity: 1,
+        },
+      ],
     });
 
     expect(windowStub.dataLayer).toEqual([
@@ -83,7 +90,14 @@ describe("analyticsEvents", () => {
         ecommerce: {
           currency: "AUD",
           value: 43,
-          items: [{ item_id: "premade-1", item_name: "Premade Candy", price: 43, quantity: 1 }],
+          items: [
+            {
+              item_id: "premade-1",
+              item_name: "Premade Candy",
+              price: 43,
+              quantity: 1,
+            },
+          ],
         },
       },
     ]);
@@ -137,7 +151,8 @@ describe("analyticsEvents", () => {
 
   it("pushes lead events without customer-identifying information", async () => {
     const windowStub = stubWindow();
-    const { trackEnquiryFormStart, trackGenerateLead } = await import("@/lib/analyticsEvents");
+    const { trackEnquiryFormStart, trackGenerateLead } =
+      await import("@/lib/analyticsEvents");
 
     trackEnquiryFormStart({ leadType: "wedding", sourcePage: "/contact" });
     trackGenerateLead({ leadType: "wedding", sourcePage: "/contact" });
@@ -155,4 +170,47 @@ describe("analyticsEvents", () => {
       },
     ]);
   });
+});
+
+it("uses minor units for OpenAI, excludes personalisation, skips admin and deduplicates purchases", async () => {
+  const browser = Object.assign(stubWindow(), {
+    location: { pathname: "/checkout" },
+    oaiq: vi.fn(),
+  });
+  try {
+    const { trackPurchaseOnce, trackGenerateLead } =
+      await import("@/lib/analyticsEvents");
+    const payload = {
+      transactionId: "test-123",
+      currency: "AUD",
+      value: 1245,
+      items: [
+        {
+          item_id: "custom-7-14",
+          item_name: "Private artwork",
+          price: 1245,
+          quantity: 1,
+          pack_count: 200,
+        },
+      ],
+    };
+    trackPurchaseOnce(payload);
+    trackPurchaseOnce(payload);
+    expect(browser.oaiq).toHaveBeenCalledWith(
+      "measure",
+      "order_created",
+      {
+        type: "contents",
+        amount: 124500,
+        currency: "AUD",
+        contents: [{ id: "custom-7-14", content_type: "product", quantity: 1 }],
+      },
+      { event_id: "test-123" },
+    );
+    browser.location.pathname = "/admin/orders";
+    trackGenerateLead({ leadType: "test", sourcePage: "admin" });
+    expect(browser.oaiq).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

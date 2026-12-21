@@ -4,7 +4,7 @@ import { useId, useMemo } from "react";
 import { shortCandyTextScale } from "@/lib/candyTextSizing";
 import { StudioCandyPreview as CandyDesignSvg } from "@/components/StudioCandyPreview";
 import type { CandyDesign } from "@/lib/candyDesign";
-import { SITE_DESIGNER_DEFAULTS, getCustomTextLayout, getCustomArcTextStyle, CUSTOM_ARC_LETTER_SPACING_EM, CUSTOM_SINGLE_ARC_MAX_WIDTH_RATIO } from "@/lib/siteDesignerDefaults";
+import { stackedTextStyle, SITE_DESIGNER_DEFAULTS, getCustomTextLayout, getCustomArcTextStyle, CUSTOM_ARC_LETTER_SPACING_EM, CUSTOM_SINGLE_ARC_MAX_WIDTH_RATIO } from "@/lib/siteDesignerDefaults";
 
 type Props = {
   design?: CandyDesign | null;
@@ -435,11 +435,7 @@ function OverlayText({
       {customTextLayout?.kind === "stacked" ? (
         <>
           {customTextLayout.words.map((word, index) => {
-            const offsets =
-              customTextLayout.words.length === 3
-                ? [-160, 0, 160]
-                : [-105, 105];
-            const fontSize = customTextLayout.words.length === 3 ? 122 : 132;
+            const { offsets, size: fontSize } = stackedTextStyle(customTextLayout.words.length);
             return (
               <text
                 key={`${word}-${index}`}

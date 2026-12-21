@@ -168,6 +168,14 @@ export type OrderRow = {
   status: string;
   notes: string | null;
   customer_note: string | null;
+  po_number?: string | null;
+  website_paid_total?: number | null;
+  invoice_retry_group?: string[] | null;
+  balance_request?: string | null;
+  balance_invoice_id?: string | null;
+  balance_invoice_url?: string | null;
+  balance_confirmation_pending?: boolean;
+  balance_payments?: {invoiceId:string; cents:number; paidAt:string}[];
   made: boolean;
   pickup: boolean;
   state: string | null;

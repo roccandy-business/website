@@ -1,12 +1,13 @@
 "use server";
 
+import { validAdminPhone, phoneError } from "@/lib/adminPhone";
 import { logAdminActivity, type AdminActivityInput } from "@/lib/adminActivity";
 import { requireAdminWriteAccess } from "@/lib/adminAuth";
 import { supabaseAdminClient } from "@/lib/supabase/admin";
 import { generateOrderNumber, normalizeBaseOrderNumber } from "@/lib/orderNumbers";
 import {
   getOrdersRecipients,
-  sendEmail,
+  sendEmail, sendArtworkEmail,
   sendCustomerOrderConfirmationEmail,
   sendCustomerOrderSummaryEmail,
   sendCustomerRefundEmail,
@@ -42,7 +43,9 @@ import {
 } from "@/lib/adminOrderIntegrations";
 import { refundSquarePayment, refundSquareInvoicePayment, refundPayPalCapture } from "@/lib/refunds";
 import { persistOrderRefund, persistOrderRefunds } from "@/lib/orderRefunds";
-import { buildAdminOrderSummaryEmailPayload } from "@/lib/orderEmailSummary";
+import { sendCustomerOrderEmail } from "@/lib/customerOrderMessage";
+import { websiteBalance, balanceInvoice } from "@/lib/websiteBalance";
+import { publishSquareInvoice } from "@/lib/adminOrderIntegrations";
 import {
   ADMIN_PREMADE_ORDER_MARKER,
   isAdminPremadeCategoryId,
@@ -203,55 +206,6 @@ const describeOrderTarget = (input: {
   return orderNumber ? `#${orderNumber} ${label}`.trim() : label;
 };
 
-async function sendCustomerOrderEmail(
-  order: Record<string, unknown>,
-  send: typeof sendCustomerOrderConfirmationEmail | typeof sendCustomerOrderSummaryEmail,
-) {
-  const customerEmail = typeof order.customer_email === "string" ? order.customer_email.trim() : "";
-  if (!customerEmail) return;
-  const orderPayloads =
-    Array.isArray(order.invoiceOrders) && order.invoiceOrders.length > 0
-      ? (order.invoiceOrders as Record<string, unknown>[])
-      : [order];
-  const pickup = Boolean(order.pickup);
-  const billing = {
-    address_1: typeof order.address_line1 === "string" ? order.address_line1 : "",
-    address_2: typeof order.address_line2 === "string" ? order.address_line2 : "",
-    city: typeof order.suburb === "string" ? order.suburb : "",
-    state: typeof order.state === "string" ? order.state : "",
-    postcode: typeof order.postcode === "string" ? order.postcode : "",
-  };
-  const paymentAmount = orderPayloads.reduce((sum, item) => {
-    const amount = Number(item.total_price);
-    return sum + (Number.isFinite(amount) ? amount : 0);
-  }, 0);
-  const emailPreviews = Array.isArray(order.emailPreviews)
-    ? order.emailPreviews.filter(
-        (preview): preview is { orderNumber?: string | null; previewSvg?: string | null; previewPngDataUrl?: string | null } =>
-          Boolean(preview && typeof preview === "object"),
-      )
-    : [];
-  const summary = await buildAdminOrderSummaryEmailPayload({
-    orderPayloads,
-    orderNumber:
-      orderPayloads.length > 1
-        ? orderPayloads
-            .map((item) => (typeof item.order_number === "string" ? item.order_number : null))
-            .filter(Boolean)
-            .join(", ") || null
-        : typeof order.order_number === "string"
-          ? order.order_number
-          : null,
-    requestedDate: typeof order.due_date === "string" ? order.due_date : null,
-    billing,
-    pickup,
-    paymentMethod: typeof order.payment_method === "string" ? order.payment_method : "Square invoice",
-    paymentAmount: Number.isFinite(paymentAmount) ? paymentAmount : 0,
-    customPreviews: emailPreviews,
-  });
-  return send([customerEmail], summary);
-}
-
 async function sendAdminCreatedCustomerOrderEmail(order: Record<string, unknown>) {
   await sendCustomerOrderEmail(order, sendCustomerOrderConfirmationEmail);
 }
@@ -289,6 +243,7 @@ async function resendDirectDepositPdfInvoice(input: {
     invoiceNumber,
     invoiceTitle,
     customerName: primaryOrder.customer_name,
+    poNumber: primaryOrder.po_number, customerNote: primaryOrder.customer_note,
     customerEmail,
     dueDate,
     orders: invoiceOrders,
@@ -541,6 +496,7 @@ async function createTabbedAdminInvoiceOrders(formData: FormData, claim: DraftPu
       flavor: tabbedNullableField(input, "flavor"),
       jar_lid_color: tabbedNullableField(input, "jar_lid_color"),
       logo_url: isBranded ? tabbedNullableField(input, "logo_url") : null,
+      label_type_id: tabbedNullableField(input, "label_type_id"),
       label_image_url: tabbedNullableField(input, "label_image_url"),
       due_date,
       total_weight_kg,
@@ -564,6 +520,7 @@ async function createTabbedAdminInvoiceOrders(formData: FormData, claim: DraftPu
       suburb: pickup ? null : suburb,
       postcode: pickup ? null : postcode,
       notes,
+      po_number: formData.get("po_number")?.toString().trim() || null,
       customer_note,
       square_invoice_title: null,
       text_color: !isBranded ? tabbedNullableField(input, "text_color") : null,
@@ -608,27 +565,35 @@ async function createTabbedAdminInvoiceOrders(formData: FormData, claim: DraftPu
   if (!primaryOrder) {
     throw new Error("Unable to create invoice order.");
   }
-  if (insertedOrders.length > 1) {
-    const combinedResult = await createCombinedAdminSquareInvoiceDraftForOrderIds(createdOrderIds, client);
-    primaryOrder = combinedResult.primaryOrder;
-  } else {
-    const invoiceDraft = await createAdminSquareInvoiceDraft({
-      ...primaryOrder,
-      invoiceDueDays,
-      square_customer_id: null,
-      square_invoice_id: null,
-      square_invoice_version: null,
-    });
-    const invoicePatch = squareInvoiceDraftPatch(invoiceDraft);
-    const { data: updatedPrimary, error: invoiceUpdateError } = await client
-      .from("orders")
-      .update(invoicePatch)
-      .eq("id", primaryOrder.id)
-      .select("*")
-      .single();
-    if (invoiceUpdateError) throw new Error(invoiceUpdateError.message);
-    primaryOrder = updatedPrimary as OrderRow;
-    insertedOrders[0] = primaryOrder;
+  try {
+    if (insertedOrders.length > 1) {
+      const combinedResult = await createCombinedAdminSquareInvoiceDraftForOrderIds(createdOrderIds, client);
+      primaryOrder = combinedResult.primaryOrder;
+    } else {
+      const invoiceDraft = await createAdminSquareInvoiceDraft({
+        ...primaryOrder,
+        invoiceDueDays,
+        square_customer_id: null,
+        square_invoice_id: null,
+        square_invoice_version: null,
+      });
+      const invoicePatch = squareInvoiceDraftPatch(invoiceDraft);
+      const { data: updatedPrimary, error: invoiceUpdateError } = await client
+        .from("orders")
+        .update(invoicePatch)
+        .eq("id", primaryOrder.id)
+        .select("*")
+        .single();
+      if (invoiceUpdateError) throw new Error(invoiceUpdateError.message);
+      primaryOrder = updatedPrimary as OrderRow;
+      insertedOrders[0] = primaryOrder;
+    }
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "Square invoice creation failed.";
+    const message = `${insertedOrders.length > 1 ? "Combined orders" : "Order"} saved (${insertedOrders.map(row => row.order_number).join(", ")}). Invoice incomplete. ${reason} Check Square before retrying. No confirmation sent.`;
+    await client.from("orders").update({ square_invoice_error: message, invoice_retry_group: createdOrderIds }).in("id", createdOrderIds);
+    revalidatePath(ORDERS_PATH);
+    redirect(toastRedirect(`/admin/orders/${primaryOrder.id}`, "error", message));
   }
 
   const ordersRecipients = getOrdersRecipients();
@@ -738,6 +703,7 @@ async function upsertOrderImplementation(formData: FormData, claim: DraftPublica
   await requireAdminWriteAccess({ onDenied: "redirect" });
   const inlineResponse = isInlineResponse(formData);
   const submitIntent = formData.get("submit_intent")?.toString() || "save";
+  if (!validAdminPhone(String(formData.get("phone") ?? ""))) throw new Error(phoneError);
   if (submitIntent === "create_tabbed_invoice") {
     try {
       await createTabbedAdminInvoiceOrders(formData, claim);
@@ -922,17 +888,19 @@ async function upsertOrderImplementation(formData: FormData, claim: DraftPublica
     }
 
     const existingInvoiceStatus = existing?.square_invoice_status?.toUpperCase() ?? null;
+    const sendPdfOnly = submitIntent === "save_and_invoice" && isDirectDepositPdfInvoicePaymentMethod(existing?.payment_method);
+    const replaceInvoice = sendUpdatedInvoice || (submitIntent === "save_and_invoice" && !sendPdfOnly);
     const shouldReplaceSquareInvoice =
       Boolean(
         id &&
           existing?.square_invoice_id &&
-          sendUpdatedInvoice &&
+          replaceInvoice &&
           isAdminManagedCustomOrder(existing) &&
           !isDirectDepositPdfInvoicePaymentMethod(existing.payment_method) &&
           !existing.paid_at &&
           existingInvoiceStatus !== "PAID",
       );
-    if (sendUpdatedInvoice && !shouldReplaceSquareInvoice) {
+    if (replaceInvoice && !shouldReplaceSquareInvoice) {
       throw new Error("Updated Square invoices can only be sent for unpaid admin-created orders with an existing Square invoice.");
     }
 
@@ -1111,7 +1079,8 @@ async function upsertOrderImplementation(formData: FormData, claim: DraftPublica
       flavor: resolvedAdminPremadeFlavor,
       jar_lid_color: isAdminPremade ? null : jar_lid_color ?? existing?.jar_lid_color ?? null,
       logo_url: isAdminPremade || !isBranded ? null : hasLogoUrlField ? logo_url : existing?.logo_url ?? null,
-      label_image_url: isAdminPremade ? null : label_image_url ?? existing?.label_image_url ?? null,
+      label_type_id: isAdminPremade || (formData.has("labels_opt_in") && !labelsOptIn) ? null : formData.has("label_type_id") ? formData.get("label_type_id")?.toString() || null : existing?.label_type_id ?? null,
+      label_image_url: isAdminPremade || (hasLabelsControl && !labelsOptIn) ? null : label_image_url ?? existing?.label_image_url ?? null,
       due_date: resolvedDueDate,
       total_weight_kg: resolvedWeightKg,
       total_price: isAdminPremade
@@ -1139,14 +1108,15 @@ async function upsertOrderImplementation(formData: FormData, claim: DraftPublica
       state: isAdminPremade ? null : state ?? existing?.state ?? null,
       first_name: isAdminPremade ? null : first_name ?? existing?.first_name ?? null,
       last_name: isAdminPremade ? null : last_name ?? existing?.last_name ?? null,
-      phone: isAdminPremade ? null : phone ?? existing?.phone ?? null,
+      phone: isAdminPremade ? null : formData.has("phone") ? phone : existing?.phone ?? null,
       organization_name: isAdminPremade ? null : organization_name ?? existing?.organization_name ?? null,
       address_line1: isAdminPremade ? null : address_line1 ?? existing?.address_line1 ?? null,
       address_line2: isAdminPremade ? null : address_line2 ?? existing?.address_line2 ?? null,
       suburb: isAdminPremade ? null : suburb ?? existing?.suburb ?? null,
       postcode: isAdminPremade ? null : postcode ?? existing?.postcode ?? null,
       notes: isAdminPremade ? ADMIN_PREMADE_ORDER_MARKER : resolvedNotes,
-      customer_note: isAdminPremade ? null : customer_note ?? existing?.customer_note ?? null,
+      po_number: formData.has("po_number") ? formData.get("po_number")?.toString().trim() || null : existing?.po_number ?? null,
+      customer_note: isAdminPremade ? null : formData.has("customer_note") ? customer_note : existing?.customer_note ?? null,
       square_invoice_title: isAdminPremade
         ? null
         : existing?.square_invoice_title ??
@@ -1170,6 +1140,9 @@ async function upsertOrderImplementation(formData: FormData, claim: DraftPublica
     const orderChanges = existing ? buildOrderActivityChanges(existing as OrderRow, basePayload) : [];
 
     if (id) {
+      const unpaidChange = existing && orderSource(existing as OrderRow).key === "website" && existing.paid_at &&
+        Number(basePayload.total_price) !== Number(existing.website_paid_total ?? existing.total_price);
+      if (unpaidChange && shouldResendCustomerConfirmation) throw new Error("Save internally first and resolve the payment difference before resending a paid confirmation.");
       let customerConfirmationResent = false;
       let customerPdfInvoiceResent = false;
       if (claim) claim.persisted = true;
@@ -1268,7 +1241,7 @@ async function upsertOrderImplementation(formData: FormData, claim: DraftPublica
           inlineMessage = `Order saved, but updated Square invoice failed: ${message}`;
         }
       }
-      if (shouldResendCustomerConfirmation) {
+      if (shouldResendCustomerConfirmation || sendPdfOnly || submitIntent === "save_and_artwork") {
         const customerEmail = basePayload.customer_email?.trim();
         if (!customerEmail) {
           throw new Error("A customer email address is required to resend the order confirmation.");
@@ -1279,7 +1252,7 @@ async function upsertOrderImplementation(formData: FormData, claim: DraftPublica
           id,
           customer_email: customerEmail,
         } as OrderRow;
-        if (isDirectDepositPdfInvoicePaymentMethod(existing?.payment_method)) {
+        if (sendPdfOnly) {
           try {
             await resendDirectDepositPdfInvoice({
               order: updatedOrder,
@@ -1287,6 +1260,7 @@ async function upsertOrderImplementation(formData: FormData, claim: DraftPublica
               invoiceDueDays: invoiceDueDaysFromSettings(settings),
             });
             customerPdfInvoiceResent = true;
+            inlineMessage = "Order saved and updated PDF invoice sent.";
           } catch (pdfError) {
             inlineTone = "error";
             inlineMessage = `Order saved, but the updated PDF invoice could not be sent: ${
@@ -1294,20 +1268,17 @@ async function upsertOrderImplementation(formData: FormData, claim: DraftPublica
             }`;
           }
         }
-        const emailResult = await sendCustomerOrderEmail({
-          ...(updatedOrder as Record<string, unknown>),
-        }, orderSource(existing as OrderRow).key === "website" ? sendCustomerOrderSummaryEmail : sendCustomerOrderConfirmationEmail);
-        if (!emailResult || "skipped" in emailResult) {
-          inlineTone = "error";
-          inlineMessage = customerPdfInvoiceResent
-            ? "Order saved and updated PDF invoice sent, but the confirmation could not be sent because email is not configured."
-            : "Order saved, but the confirmation could not be sent because email is not configured.";
-        } else {
-          customerConfirmationResent = true;
-          if (customerPdfInvoiceResent) {
-            inlineMessage = "Order saved, confirmation resent and updated PDF invoice sent.";
-          } else if (inlineTone !== "error") {
-            inlineMessage = "Order saved and confirmation resent.";
+        if (!sendPdfOnly) {
+          const artworkOnly = submitIntent === "save_and_artwork";
+          const emailResult = await sendCustomerOrderEmail(updatedOrder, artworkOnly ? sendArtworkEmail :
+            orderSource(existing as OrderRow).key === "website" ? sendCustomerOrderSummaryEmail : sendCustomerOrderConfirmationEmail);
+          if (!emailResult || "skipped" in emailResult) {
+            inlineTone = "error";
+            inlineMessage = "Order saved. Customer email could not be sent.";
+          } else {
+            customerConfirmationResent = !artworkOnly;
+            if (!artworkOnly && existing?.balance_confirmation_pending) await client.from("orders").update({balance_confirmation_pending:false}).eq("id",id);
+            inlineMessage = artworkOnly ? "Order saved and artwork sent." : "Order saved and confirmation resent.";
           }
         }
       }
@@ -1674,6 +1645,119 @@ export async function upsertOrderInline(formData: FormData) {
   return upsertOrderShared(formData);
 }
 
+export async function sendWebsiteBalance(formData: FormData) {
+  await requireAdminWriteAccess({ onDenied: "redirect" });
+  const client = supabaseAdminClient;
+  const id = String(formData.get("order_id") || "");
+  const path = `/admin/orders/${encodeURIComponent(id)}`;
+  const { data, error } = await client.from("orders").select("*").eq("id", id).single();
+  const order = data as OrderRow;
+  if (
+    error ||
+    !order ||
+    !order.customer_email ||
+    order.customer_email !== formData.get("recipient") ||
+    websiteBalance(order) <= 0 ||
+    websiteBalance(order) !== Number(formData.get("cents")) ||
+    order.balance_request
+  ) {
+    redirect(toastRedirect(path, "error", "The balance or recipient changed. Review the order before sending."));
+  }
+  const request = crypto.randomUUID();
+  const { data: locked, error: lockError } = await client
+    .from("orders")
+    .update({ balance_request: request })
+    .eq("id", id)
+    .eq("total_price", order.total_price)
+    .eq("website_paid_total", order.website_paid_total)
+    .eq("customer_email", order.customer_email)
+    .is("refunded_at", null)
+    .is("balance_request", null)
+    .select("*")
+    .maybeSingle();
+  if (lockError || !locked) redirect(toastRedirect(path, "error", "The order changed. Reload before sending."));
+  try {
+    // Bind the Square ID before publishing so even an immediate payment can be matched.
+    const draft = await createAdminSquareInvoiceDraft(
+      {
+        ...balanceInvoice(locked, request),
+        invoiceDueDays: invoiceDueDaysFromSettings(await getSettings()),
+      },
+      { paymentMode: "card" },
+    );
+    if (draft.invoiceVersion == null) throw new Error("Missing Square version");
+    const saved = await client
+      .from("orders")
+      .update({ balance_invoice_id: draft.invoiceId })
+      .eq("id", id)
+      .eq("balance_request", request)
+      .select("id")
+      .single();
+    if (saved.error || !saved.data) throw new Error("Unable to record balance invoice");
+    const invoice = await publishSquareInvoice(draft.invoiceId, draft.invoiceVersion, request);
+    await client
+      .from("orders")
+      .update({ balance_invoice_url: invoice.public_url || null })
+      .eq("id", id)
+      .eq("balance_request", request);
+  } catch (cause) {
+    // An unpublished draft cannot charge the customer. Once linked, retain
+    // the lock until Square confirms whether publication succeeded.
+    await client
+      .from("orders")
+      .update({ balance_request: null })
+      .eq("id", id)
+      .eq("balance_request", request)
+      .is("balance_invoice_id", null);
+    console.error("Balance invoice needs review", request, cause);
+    redirect(
+      toastRedirect(
+        path,
+        "error",
+        "Could not confirm delivery. Check Square before retrying. The order is saved.",
+      ),
+    );
+  }
+  revalidatePath(path);
+  redirect(toastRedirect(path, "success", "Square sent the additional payment link."));
+}
+
+export async function retryWebsiteBalance(formData: FormData) {
+  await requireAdminWriteAccess({ onDenied: "redirect" });
+  const id = String(formData.get("order_id") || "");
+  const path = `/admin/orders/${encodeURIComponent(id)}`;
+  const { data: order } = await supabaseAdminClient.from("orders").select("*").eq("id", id).single();
+  if (
+    !order?.balance_request ||
+    !order.balance_invoice_id ||
+    order.balance_invoice_id !== formData.get("invoice_id") ||
+    websiteBalance(order) <= 0
+  ) {
+    redirect(toastRedirect(path, "error", "Check the current balance before sending."));
+  }
+  try {
+    const invoice = await getAdminSquareInvoicePaymentState(order.balance_invoice_id);
+    const money = invoice.payment_requests?.[0]?.computed_amount_money;
+    if (
+      invoice.status !== "DRAFT" ||
+      invoice.version == null ||
+      money?.currency !== "AUD" ||
+      money.amount !== websiteBalance(order)
+    ) {
+      throw new Error("Check the Square invoice status and amount.");
+    }
+    const published = await publishSquareInvoice(invoice.id, invoice.version, order.balance_request);
+    await supabaseAdminClient
+      .from("orders")
+      .update({ balance_invoice_url: published.public_url || null })
+      .eq("id", id)
+      .eq("balance_request", order.balance_request);
+  } catch {
+    redirect(toastRedirect(path, "error", "No new invoice created. Check the existing invoice in Square."));
+  }
+  redirect(toastRedirect(path, "success", "Square sent the additional payment link."));
+}
+
 export async function retryAdminSquareInvoiceDraft(formData: FormData) {
   await requireAdminWriteAccess({ onDenied: "redirect" });
   const orderId = formData.get("order_id")?.toString() || null;
@@ -1682,7 +1766,11 @@ export async function retryAdminSquareInvoiceDraft(formData: FormData) {
   }
 
   const client = supabaseAdminClient;
-  const { data: order, error: fetchError } = await client.from("orders").select("*").eq("id", orderId).maybeSingle();
+  const { data: order, error: fetchError } = await client
+    .from("orders")
+    .select("*")
+    .eq("id", orderId)
+    .maybeSingle();
   if (fetchError) {
     redirect(toastRedirect(ORDERS_PATH, "error", fetchError.message));
   }
@@ -1692,19 +1780,63 @@ export async function retryAdminSquareInvoiceDraft(formData: FormData) {
   if (!isAdminManagedCustomOrder(order)) {
     redirect(toastRedirect(ORDERS_PATH, "error", "Website orders do not use Square invoices."));
   }
+  if (order.paid_at || order.refunded_at || !validAdminPhone(order.phone ?? "")) {
+    redirect(
+      toastRedirect(
+        `/admin/orders/${orderId}`,
+        "error",
+        "Check payment, phone and invoice grouping before retrying.",
+      ),
+    );
+  }
   if (order.square_invoice_id) {
     redirect(`/admin/orders/${orderId}/invoice`);
   }
 
+  if (order.invoice_retry_group?.length > 1) {
+    const ids = order.invoice_retry_group as string[];
+    const group = await client.from("orders").select("*").in("id", ids);
+    if (
+      group.error ||
+      group.data?.length !== ids.length ||
+      !ids.includes(orderId) ||
+      group.data.some(
+        (row) =>
+          row.square_invoice_id ||
+          row.paid_at ||
+          row.refunded_at ||
+          !isAdminManagedCustomOrder(row) ||
+          JSON.stringify(row.invoice_retry_group) !== JSON.stringify(ids),
+      )
+    ) {
+      redirect(
+        toastRedirect(
+          `/admin/orders/${orderId}`,
+          "error",
+          "The invoice group changed. Check all orders and Square before proceeding.",
+        ),
+      );
+    }
+    try {
+      await createCombinedAdminSquareInvoiceDraftForOrderIds(ids, client, true);
+    } catch (error) {
+      redirect(
+        toastRedirect(
+          `/admin/orders/${orderId}`,
+          "error",
+          error instanceof Error ? error.message : "Review the combined invoice.",
+        ),
+      );
+    }
+    redirect(`/admin/orders/${ids[0]}/invoice`);
+  }
   try {
     const invoiceDueDays = invoiceDueDaysFromSettings(await getSettings());
-    const invoiceDraft = await createAdminSquareInvoiceDraft(
-      { ...order, invoiceDueDays } as Parameters<typeof createAdminSquareInvoiceDraft>[0],
-      { idempotencySuffix: `retry-${Date.now()}` },
-    );
+    const invoiceDraft = await createAdminSquareInvoiceDraft({ ...order, invoiceDueDays });
     const { error: updateError } = await client
       .from("orders")
       .update({
+        invoice_retry_group: null,
         square_customer_id: invoiceDraft.customerId,
         square_order_id: invoiceDraft.squareOrderId,
         square_invoice_id: invoiceDraft.invoiceId,
@@ -1744,7 +1876,10 @@ export async function retryAdminSquareInvoiceDraft(formData: FormData) {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Square invoice draft creation failed.";
-    await client.from("orders").update({ square_invoice_error: `Square invoice draft failed: ${message}` }).eq("id", orderId);
+    await client
+      .from("orders")
+      .update({ square_invoice_error: `Square invoice draft failed: ${message}` })
+      .eq("id", orderId);
     const params = new URLSearchParams({ selected: orderId, toast: "error", message });
     redirect(`${ORDERS_PATH}?${params.toString()}`);
   }
@@ -1754,7 +1889,7 @@ export async function retryAdminSquareInvoiceDraft(formData: FormData) {
   redirect(`/admin/orders/${orderId}/invoice`);
 }
 
-async function createCombinedAdminSquareInvoiceDraftForOrderIds(orderIds: string[], client = supabaseAdminClient) {
+async function createCombinedAdminSquareInvoiceDraftForOrderIds(orderIds: string[], client = supabaseAdminClient, retry = false) {
   const uniqueOrderIds = Array.from(new Set(orderIds.map((value) => value.trim()).filter(Boolean)));
   if (uniqueOrderIds.length < 2) {
     throw new Error("Select at least two orders to create one invoice.");
@@ -1769,6 +1904,7 @@ async function createCombinedAdminSquareInvoiceDraftForOrderIds(orderIds: string
   }
 
   const invoiceOrders = sortOrdersForInvoice(foundOrders, uniqueOrderIds);
+  if (retry && invoiceOrders.some(row => row.square_invoice_id || row.refunded_at)) throw new Error("Check existing Square invoices before retrying.");
   const unavailable = invoiceOrders.find((order) => !isOrderAvailableForCombinedInvoice(order));
   if (unavailable) {
     throw new Error(
@@ -1783,7 +1919,7 @@ async function createCombinedAdminSquareInvoiceDraftForOrderIds(orderIds: string
 
   const primaryOrder = invoiceOrders[0];
   const invoiceTitle = sharedInvoiceTitle(primaryOrder, invoiceOrders);
-  const idempotencySuffix = `combined-${Date.now()}`;
+  const idempotencySuffix = "combined";
   const removedInvoiceIds = new Set<string>();
   try {
     for (const order of invoiceOrders) {
@@ -1806,6 +1942,7 @@ async function createCombinedAdminSquareInvoiceDraftForOrderIds(orderIds: string
     const invoiceDraft = await createAdminSquareInvoiceDraft(integrationOrder, { idempotencySuffix });
     const invoicePatch = {
       ...squareInvoiceDraftPatch(invoiceDraft),
+      invoice_retry_group: null,
       square_invoice_title: invoiceTitle,
     };
     const { error: updateError } = await client.from("orders").update(invoicePatch).in("id", uniqueOrderIds);
@@ -1904,6 +2041,7 @@ export async function sendAdminSquareInvoice(formData: FormData) {
   const localPatch = {
     square_invoice_title:
       invoiceTitle ?? existingOrder.square_invoice_title ?? sharedInvoiceTitle(existingOrder, invoiceGroupOrders),
+    po_number: formData.has("po_number") ? formData.get("po_number")?.toString().trim() || null : existingOrder.po_number,
     customer_note: customerNote,
     customer_name: customerName ?? existingOrder.customer_name,
     first_name: firstName ?? existingOrder.first_name,
@@ -1952,6 +2090,7 @@ export async function sendAdminSquareInvoice(formData: FormData) {
         invoiceNumber,
         invoiceTitle: localPatch.square_invoice_title,
         customerName: localPatch.customer_name,
+        poNumber: localPatch.po_number, customerNote: localPatch.customer_note,
         customerEmail: localPatch.customer_email,
         dueDate: pdfDueDate,
         orders: invoiceGroupOrders,
@@ -2210,6 +2349,9 @@ export async function refundOrder(formData: FormData) {
     redirectWithRefundToast("error", "Refund failed: Order not found");
   }
 
+  if (orders.some(order => order.balance_request || order.balance_payments?.length || websiteBalance(order) > 0)) {
+    redirectWithRefundToast("error", "Review the original payment and additional invoices separately before refunding this order.");
+  }
   const provider = orders[0]?.payment_provider;
   const transactionId = orders[0]?.payment_transaction_id;
   if (!provider || !transactionId) {

@@ -19,7 +19,7 @@ describe("legacy email candy preview", () => {
     await expect(sharp(image!).metadata()).resolves.toMatchObject({ format: "png", width: 1418, height: 1040 });
   });
 
-  it("leaves branded artwork to its existing logo-preview path", async () => {
+  it("omits the preview when branded artwork is unavailable", async () => {
     await expect(legacyCandyPreviewPng({ category_id: "branded" })).resolves.toBeNull();
   });
 });

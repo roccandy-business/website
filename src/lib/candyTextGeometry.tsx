@@ -32,6 +32,7 @@ export function textGeometrySignature(design: CandyDesign) {
         l.italic,
         l.size,
         l.spacing,
+        ...(l.lineHeight == null || l.lineHeight === 1.15 ? [] : [l.lineHeight]),
         l.curve,
         l.arcRadius ?? 320,
         l.arcOffset ?? 0,

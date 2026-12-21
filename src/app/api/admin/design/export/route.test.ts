@@ -22,7 +22,7 @@ describe("admin Studio exports", () => {
       expect((await POST(request({ design: "invalid" }))).status).toBe(403);
     }
   });
-  it("produces a customer proof PDF with both views from an advanced snapshot", async () => {
+  it("produces a customer proof PDF with only the 3D view from an advanced snapshot", async () => {
     const design = studioCandyDesign("Client proof");
     design.jacket.mode = "segments";
     design.jacket.advanced!.segments = 12;
@@ -41,6 +41,7 @@ describe("admin Studio exports", () => {
       .node.Resources()
       ?.get(pdf.context.obj("XObject"));
     expect(resources).toBeDefined();
+    expect(resources?.toString().match(/\/Image-/g)).toHaveLength(1);
   });
   it("respects the flat view and transparent presentation option for PNG downloads", async () => {
     const design = studioCandyDesign();

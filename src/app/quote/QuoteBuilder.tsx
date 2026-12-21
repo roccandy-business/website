@@ -1502,6 +1502,12 @@ export function QuoteBuilder({
         <TitleTag className="site-page-title text-[rgb(146,146,177)]">
           {mainTitle}
         </TitleTag>
+        <nav aria-label="Switch candy designer" className="mt-3 flex flex-wrap justify-center gap-1.5">
+          {([["Wedding initials","weddings-initials"],["Wedding names","weddings-both-names"],["Text 1–6","custom-1-6"],["Text 7–14","custom-7-14"],["Branded","branded"]] as const).map(([label,id]) =>
+            <a key={id} href={buildDesignerPath({categoryId:id,orderType:id === "branded" ? "branded" : id.startsWith("custom") ? "text" : "weddings"})}
+              aria-current={categoryId === id ? "page" : undefined}
+              className="rounded-full border border-pink-200 px-3 py-2 text-sm font-semibold text-pink-800 hover:bg-pink-50 aria-[current=page]:bg-pink-100">{label}</a>)}
+        </nav>
         <SiteUsps className="mt-3" />
         {subtitle && <p className="mt-2 text-[24px] font-medium text-[rgb(146,146,177)]">{subtitle}</p>}
       </section>
@@ -2859,7 +2865,8 @@ export function QuoteBuilder({
                             item_variant: categoryId || undefined,
                             item_brand: "Roc Candy",
                             price: result?.total ?? undefined,
-                            quantity: selectionQty,
+                            quantity: 1,
+                            pack_count: selectionQty,
                           },
                         ],
                       });

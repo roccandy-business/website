@@ -24,6 +24,7 @@ export type ControlLayer = {
   text: string;
   font: string;
   spacing: number;
+  lineHeight?: number;
   bold: boolean;
   italic: boolean;
   caps: boolean;
@@ -158,6 +159,7 @@ export class StudioExperienceAdapter {
           text: l.text,
           font: fontLabel(l.font),
           spacing: l.spacing,
+          lineHeight: l.lineHeight ?? 1.15,
           bold: l.bold,
           italic: l.italic,
           caps: l.uppercase ?? false,
@@ -378,6 +380,7 @@ export class StudioExperienceAdapter {
           rotation: l.type === "arc" ? l.angle : l.rot,
           font: fontKey(l.font),
           spacing: l.spacing,
+          lineHeight: l.lineHeight ?? 1.15,
           bold: l.bold,
           italic: l.italic,
           uppercase: l.caps,

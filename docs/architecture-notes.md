@@ -88,6 +88,29 @@ The service-role Supabase key is server-only and is required for privileged oper
 
 Detailed implementation history and migration notes are in `docs/admin-large-order-workflow.md`; this guide remains authoritative for current behavior.
 
+### Order updates and website balances
+
+The order editor separates internal saves, artwork mail, confirmation mail and
+updated invoices. Customer confirmations use the faceted 3D design. Legacy
+branded resends embed raster uploads or Supabase storage logos in the same
+renderer. An unreadable logo leaves the preview out. Label quantities remain
+visible when the type is unknown. Hosted and direct-deposit invoices include
+the purchase order and customer note. Internal notes stay private.
+
+On the first price edit of a paid website order, a database trigger preserves
+the previous total as website_paid_total. A positive difference can be sent
+from the order detail page as a separate Square invoice. The original payment
+reference remains intact. A balance_request claim prevents concurrent sends
+and locks the amount and recipient until reconciliation. The signed webhook
+checks the AUD amount and consumes the linked invoice once, records payment
+history and sends a confirmation for the revised total. A pending flag remains
+if confirmation delivery fails. A decrease is flagged for refund review.
+
+Completed production calendar entries open the order detail page. Admin phone
+checks run before submission and before inserts. If Square rejects the invoice
+after the insert, the saved order provides a retry action for the original
+order or group. Retrying creates an invoice draft without resending artwork.
+
 ### Unfinished admin order drafts
 
 Create/edit forms provide **Save draft** without requiring complete customer,
@@ -102,9 +125,9 @@ save during unload.
 order tabs, shared customer/delivery details, artwork, production notes, batch
 inputs and invoice adjustments. These records are separate from `orders`:
 draft saves invoke no Square or mail integration. The production schedule shows
-them in **Draft orders**, explicitly labelled **not sent to customer**, outside
-production capacity, invoice and revenue calculations. An existing order draft
-is labelled Draft changes; the original remains live until normal submission.
+a linked title and Perth save date under **Draft orders**. These drafts are
+excluded from production capacity, invoice and revenue calculations. The
+original order remains live until draft changes are submitted.
 
 `draftActions.ts` requires write access, whitelists editable fields, and uses
 `save_admin_order_draft` for revision checks and repeat-save idempotency.
@@ -165,6 +188,12 @@ React renders `StudioCandyPreview` directly in the canvas stage; the extra canva
 is only a colour-sampling buffer and interaction overlay. Fonts, styles and code
 are served locally; imported project files are data only.
 
+Admin long text accepts two eight-letter words separated by a space. The public
+limit remains 14. Six-letter and stacked layouts share sizing across the site
+and new admin designs. Studio straight text supports line spacing. Choosing
+a local licensed font produces a portable lettering image and hides the
+original editable layer. The font file stays in the browser.
+
 Resize/rotation handles, position locking, opacity, multiline/uppercase text,
 adjustable arc distance/slide, duplication and keyboard nudging follow the supplied
 tool experience. Saved independent transforms and semicircle paths are retained.
@@ -179,7 +208,7 @@ also persist into shared SVG/PNG/PDF/order rendering. Unchanged legacy documents
 jackets with more than four colours and unrelated layers remain unchanged when
 opened. Presentation mode hides editing panels. Proof background/transparency settings are used only
 by explicit Studio exports; order/email previews retain a white background.
-The customer proof PDF combines the flat face and 3D preview with the design
+The customer proof PDF uses the 3D preview with the design
 name/revision and customer-safe summary. Production printouts include both
 views and the full construction/layer specification for v2 snapshots.
 
@@ -338,6 +367,8 @@ Never put secret values in documentation or commit `.env.local`.
 
 - Google Tag Manager is the intended primary Google measurement container. Direct GA4 is a fallback when GTM is absent.
 - Implemented events include `view_item`, `add_to_cart`, `begin_checkout`, `purchase`, enquiry-start, and lead-generation events.
+- GA4 records a custom line as one job with its full price and a separate pack_count. Premade products use unit price and quantity.
+- Public pages initialise the ChatGPT Ads measurement pixel. Events use product IDs, AUD cents and purchase event IDs. The pixel integration excludes admin paths and omits personalisation and contact fields from event data.
 - Vercel Analytics and Speed Insights are also mounted.
 - The app generates metadata, canonical URLs, robots rules, a sitemap, structured data, and `llms.txt`.
 - Search Console, Merchant Center, Ads, GA4, GTM publishing, and provider dashboards are external state. Code can confirm instrumentation exists but not that those consoles are correctly linked or receiving data.

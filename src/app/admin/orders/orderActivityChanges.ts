@@ -58,6 +58,7 @@ const CHANGE_FIELDS: ChangeField[] = [
   { key: "label_image_url", label: "Label image", kind: "attachment" },
   { key: "label_type_id", label: "Label type" },
   { key: "notes", label: "Internal notes" },
+  { key: "po_number", label: "Purchase order" },
   { key: "customer_note", label: "Customer note" },
   { key: "admin_pricing_subtotal", label: "Pricing subtotal", kind: "money" },
   { key: "admin_discount_type", label: "Discount type" },

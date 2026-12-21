@@ -3,7 +3,7 @@ import {
   SITE_DESIGNER_DEFAULTS as SITE,
   resolveSiteDesignerDefaults,
   siteFontSizePercent,
-  getCustomTextLayout,
+  getCustomTextLayout, stackedTextStyle,
   getCustomArcTextStyle,
   type SiteDesignerDefaults,
 } from "@/lib/siteDesignerDefaults";
@@ -99,6 +99,7 @@ export type DesignLayer = {
   bold: boolean;
   italic: boolean;
   spacing: number;
+  lineHeight?: number;
   curve: "straight" | "up" | "down";
   image: string;
   visible: boolean;
@@ -333,6 +334,7 @@ export function parseCandyDesign(value: unknown): CandyDesign | null {
         : "sans",
       bold: l.bold !== false,
       italic: l.italic === true,
+      ...(l.lineHeight == null ? {} : { lineHeight: num(l.lineHeight, 0.75, 2, 1.15) }),
       spacing: num(l.spacing, -5, 60, 0),
       curve:
         l.curve === "up" || l.curve === "down"
@@ -567,9 +569,7 @@ export function siteDefaultTextLayers(
       ),
     ];
   if (layout.kind === "stacked") {
-    const offsets = layout.words.length === 3 ? [-160, 0, 160] : [-105, 105];
-    const size =
-      layout.words.length === 3 ? SITE.genericFontSize : SITE.straightFontSize;
+    const { offsets, size } = stackedTextStyle(layout.words.length);
     return layout.words.map((word, index) =>
       textLayer(
         word,

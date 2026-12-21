@@ -18,6 +18,12 @@ export function countCustomTextLetters(value: string) {
   return value.replace(/\s/g, "").length;
 }
 
+export function sanitizeAdminText(value: string) {
+  const words = value.toUpperCase().replace(/\s+/g, " ").trimStart().split(" ");
+  if (words.length === 2 && words.every(word => word.length <= 8)) return words.join(" ");
+  return sanitizeCustomTextInput(value, "long");
+}
+
 export function sanitizeCustomTextInput(value: string, variant: CustomTextVariant) {
   const upper = (value || "").toUpperCase();
   if (variant === "short") return upper.slice(0, SHORT_CUSTOM_TEXT_MAX_LENGTH);

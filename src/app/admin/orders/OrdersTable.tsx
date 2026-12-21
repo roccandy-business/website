@@ -5,7 +5,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, t
 import { createPortal } from "react-dom";
 import { productionColumnWidths } from "./productionColumnWidths";
 import { useAdminViewState } from "../useAdminViewState";
-import { AdminLink as Link } from "@/app/admin/AdminNavigationFeedback";
+import { AdminLink as Link, useAdminNavigation } from "@/app/admin/AdminNavigationFeedback";
 import { AlertTriangle } from "lucide-react";
 import { compactKg, requiredDateUrgency } from "./productionRowPresentation";
 import { productionPaymentStripRowSpans } from "./orderPaymentGroups";
@@ -276,7 +276,15 @@ export function OrdersTable({
     return () => window.cancelAnimationFrame(frame);
   }, [selectedId, workspaceView]);
 
+  const navigation = useAdminNavigation();
   const selectOrderFromCalendar = (orderId: string) => {
+    const order = orders.find(item => item.id === orderId);
+    if (order && (order.status === "archived" || order.status === "shipped" || order.made)) {
+      const href = "/admin/orders/" + encodeURIComponent(orderId);
+      if (navigation) navigation.navigate(href);
+      else window.location.assign(href);
+      return;
+    }
     setWorkspaceView("both");
     setSelectedId(orderId);
   };

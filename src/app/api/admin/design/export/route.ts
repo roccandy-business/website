@@ -68,17 +68,11 @@ export async function POST(request: Request) {
           font,
         });
         if (format === "proof") {
-          const face = await pdf.embedPng(
-            await candyDesignPng(design, { ...options, view: "face" }),
-          );
           page.drawText(
             `Customer design proof${design.source ? ` - revision ${design.source.revision}` : " - unsaved design"}`,
             { x: 36, y: 768, size: 11, font },
           );
-          page.drawImage(image, { x: 36, y: 535, width: 300, height: 220 });
-          page.drawImage(face, { x: 350, y: 550, width: 200, height: 200 });
-          page.drawText("3D preview", { x: 36, y: 515, size: 10, font });
-          page.drawText("Flat candy face", { x: 350, y: 515, size: 10, font });
+          page.drawImage(image, { x: 120, y: 503, width: 355, height: 260 });
         } else {
           const width = options.view === "face" ? 384 : 523;
           page.drawImage(image, { x: 36, y: 366, width, height: 384 });

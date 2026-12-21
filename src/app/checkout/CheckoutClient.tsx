@@ -268,7 +268,8 @@ function buildAnalyticsItems(
       item_variant: item.categoryId || undefined,
       item_brand: "Roc Candy",
       price: pricingOverrides[item.id]?.total ?? item.totalPrice ?? undefined,
-      quantity: item.quantity,
+      quantity: 1,
+      pack_count: item.quantity,
     };
   });
 }
@@ -2238,6 +2239,7 @@ export function CheckoutClient({
           {!paymentSuccess ? (
             <div id="checkout-payment" className="scroll-mt-28 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
               <h3 className="site-small-title text-zinc-900">Complete payment</h3>
+              <p className="mt-2 text-sm text-zinc-600">Pay by card or PayPal. Apple Pay and Google Pay are available on supported devices and browsers.</p>
               <div role="radiogroup" aria-label="Payment method" className="mt-4 grid grid-cols-4 gap-1.5 sm:gap-2">
                 <button
                   type="button"

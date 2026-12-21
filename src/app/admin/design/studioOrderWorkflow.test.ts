@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   images: new Map<string, Buffer>(),
   sent: vi.fn(),
   invoice: vi.fn(),
+  publish: vi.fn(),
   counter: 0,
 }));
 const context = {
@@ -60,6 +61,9 @@ vi.mock("@/lib/adminAuth", () => ({
   }),
   requireAdminSession: async () => ({ user: { role: "admin" } }),
 }));
+vi.mock("@/lib/adminWorkspaceCache", () => ({
+  invalidateAdminWorkspace: vi.fn(),
+}));
 vi.mock("@/lib/adminActivity", () => ({ logAdminActivity: async () => {} }));
 vi.mock("@/lib/adminRevalidation", () => ({ revalidateAdminPath: () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -93,6 +97,7 @@ vi.mock("@/lib/email", () => ({
 vi.mock("@/lib/adminOrderIntegrations", async (original) => ({
   ...(await original<typeof import("@/lib/adminOrderIntegrations")>()),
   createAdminSquareInvoiceDraft: state.invoice,
+  publishSquareInvoice: state.publish,
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   supabaseAdminClient: {
@@ -209,7 +214,8 @@ function query(table: string) {
 }
 import { saveCandyDesign } from "./actions";
 import { saveOrderDraft } from "../orders/draftActions";
-import { upsertOrderInline } from "../orders/actions";
+import { reconcileBalance } from "@/lib/reconcileBalance";
+import { sendWebsiteBalance, upsertOrderInline } from "../orders/actions";
 
 describe("Studio → unsent draft → combined order → remake → resent confirmation", () => {
   beforeEach(() => {
@@ -235,6 +241,88 @@ describe("Studio → unsent draft → combined order → remake → resent confi
       invoiceCreatedAt: new Date().toISOString(),
     });
   });
+  it("bills only the increase once and confirms the full total only after verified payment", async () => {
+    const id = randomUUID();
+    const row = {
+      id,
+      customer_email: "test@example.test",
+      payment_provider: "paypal",
+      payment_transaction_id: "original",
+      paid_at: "2026-12-01",
+      website_paid_total: 1000,
+      total_price: 1250,
+    };
+    state.tables.get("orders")!.set(id, row);
+    const form = new FormData();
+    form.set("order_id", id);
+    form.set("recipient", row.customer_email);
+    form.set("cents", "25000");
+    state.publish.mockResolvedValue({ public_url: "https://example.test/pay" });
+    await expect(sendWebsiteBalance(form)).rejects.toThrow("toast=success");
+    expect(state.invoice.mock.calls[0][0].total_price).toBe(250);
+    await expect(sendWebsiteBalance(form)).rejects.toThrow("toast=error");
+    expect(state.publish).toHaveBeenCalledOnce();
+    expect(state.sent).not.toHaveBeenCalled();
+    const pay = (amount: number) =>
+      reconcileBalance(
+        "invoice-fixture",
+        "PAID",
+        [{ total_completed_amount_money: { currency: "AUD", amount } }],
+        "2026-12-20",
+      );
+    await expect(pay(20000)).rejects.toThrow("differs");
+    expect(state.sent).not.toHaveBeenCalled();
+    await pay(25000);
+    await pay(25000);
+    expect(state.sent).toHaveBeenCalledOnce();
+    expect(state.sent.mock.calls[0][1].paymentAmount).toBe(1250);
+    expect(row).toMatchObject({
+      payment_transaction_id: "original",
+      website_paid_total: 1250,
+      balance_confirmation_pending: false,
+    });
+  });
+
+  it("rejects bad phones before saving and opens a saved order on Square rejection", async () => {
+    const form = new FormData();
+    form.set("submit_intent", "create_tabbed_invoice");
+    form.set("customer_email", "test@example.test");
+    form.set("pickup", "on");
+    form.set("phone", "ABC");
+    form.set(
+      "admin_invoice_orders_json",
+      JSON.stringify([
+        {
+          fields: {
+            category_id: "custom-7-14",
+            packaging_option_id: "bulk",
+            quantity: "1",
+            due_date: "2027-12-01",
+            order_weight_g: "1000",
+            total_price: "100",
+            design_text: "ABCDEFGH IJKLMNOP",
+            labels_count: "20",
+            label_type_id: "round",
+          },
+        },
+      ]),
+    );
+    await expect(upsertOrderInline(form)).resolves.toMatchObject({ ok: false });
+    expect(state.tables.get("orders")!.size).toBe(0);
+    form.set("phone", "0412 345 678");
+    state.invoice.mockRejectedValueOnce(new Error("Invalid phone number"));
+    await expect(upsertOrderInline(form)).rejects.toThrow(
+      /admin\/orders\/[a-f0-9-]+\?toast=error/,
+    );
+    expect(state.tables.get("orders")!.size).toBe(1);
+    expect([...state.tables.get("orders")!.values()][0]).toMatchObject({
+      label_type_id: "round",
+      design_text: "ABCDEFGH IJKLMNOP",
+      square_invoice_error: expect.stringContaining("Order saved"),
+    });
+    expect(state.sent).not.toHaveBeenCalled();
+  });
+
   it("keeps both designs, original-resolution assets, complexity charges, quoted totals and resent PNGs in sync", async () => {
     const artwork = await sharp({
       create: { width: 1800, height: 600, channels: 4, background: "#ff0000" },
@@ -347,6 +435,12 @@ describe("Studio → unsent draft → combined order → remake → resent confi
     update.set("id", orders[0].id);
     update.set("submit_intent", "save_and_resend_confirmation");
     update.set("candy_design", JSON.stringify(changed));
+    update.set("submit_intent", "save");
+    await expect(upsertOrderInline(update)).resolves.toMatchObject({
+      ok: true,
+    });
+    expect(state.sent).toHaveBeenCalledTimes(1);
+    update.set("submit_intent", "save_and_resend_confirmation");
     const result = await upsertOrderInline(update);
     expect(result).toMatchObject({ ok: true });
     const updated = state.tables.get("orders")!.get(orders[0].id)!;

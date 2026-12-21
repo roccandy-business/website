@@ -104,14 +104,6 @@ const ensureBaseUrl = (value: string) => {
   return `https://${trimmed.replace(/\/+$/, "")}`;
 };
 
-const getSiteBaseUrl = () => {
-  const explicit = ensureBaseUrl(process.env.NEXT_PUBLIC_SITE_URL ?? process.env.SITE_URL ?? "");
-  if (explicit) return explicit;
-  const vercel = ensureBaseUrl(process.env.VERCEL_URL ?? "");
-  if (vercel) return vercel;
-  return null;
-};
-
 const safeOrderToken = (value: string | null | undefined) =>
   (value ?? "order")
     .toString()
@@ -190,72 +182,6 @@ async function persistEmailPreview(previewSource: string | null, orderNumber: st
     return null;
   }
 }
-
-const deriveWeddingNames = (value: string) => {
-  const raw = value.trim();
-  if (!raw) return { lineOne: "", lineTwo: "" };
-  const separators = [" + ", " & ", " and ", "+", "&"];
-  for (const separator of separators) {
-    if (!raw.toLowerCase().includes(separator.trim().toLowerCase())) continue;
-    const parts = raw.split(new RegExp(separator.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"));
-    if (parts.length >= 2) {
-      return {
-        lineOne: parts[0]?.trim() ?? "",
-        lineTwo: parts.slice(1).join(" ").trim(),
-      };
-    }
-  }
-  return { lineOne: raw, lineTwo: "" };
-};
-
-const buildCandyPreviewUrl = (payload: OrderPayload) => {
-  const baseUrl = getSiteBaseUrl();
-  if (!baseUrl) return null;
-
-  const designType = String(payload.design_type ?? "").toLowerCase();
-  const modeRaw = `${payload.jacket_type ?? ""} ${payload.jacket ?? ""}`.toLowerCase();
-  const mode = modeRaw.includes("rainbow")
-    ? "rainbow"
-    : modeRaw.includes("two_colour")
-      ? "two_colour"
-      : modeRaw.includes("pinstripe")
-        ? "pinstripe"
-        : "solid";
-  const showHeart = designType.includes("wedding");
-  const isInitials = designType === "weddings-initials" || String(payload.category_id ?? "").toLowerCase() === "weddings-initials";
-  const isBranded = designType === "branded" || String(payload.category_id ?? "").toLowerCase() === "branded";
-  const categoryId = String(payload.category_id ?? "").toLowerCase();
-  const customTextVariant =
-    categoryId === "custom-1-6"
-      ? "short"
-      : categoryId === "custom-7-14" || designType.includes("custom")
-        ? "long"
-        : "";
-  const sourceText = String(payload.design_text ?? payload.title ?? "").trim();
-  const { lineOne, lineTwo } = designType.includes("wedding")
-    ? deriveWeddingNames(sourceText)
-    : { lineOne: "", lineTwo: "" };
-  const logoUrl = isBranded && typeof payload.logo_url === "string" ? payload.logo_url.trim() : "";
-
-  const params = new URLSearchParams({
-    mode,
-    showPinstripe: modeRaw.includes("pinstripe") ? "1" : "0",
-    colorOne: String(payload.jacket_color_one ?? "#b7b7b7"),
-    fillColor: String(payload.candy_fill_color ?? "#ffffff"),
-    pinstripeColor: String(payload.pinstripe_color ?? "#ffffff"),
-    colorTwo: String(payload.jacket_color_two ?? payload.jacket_color_one ?? "#b7b7b7"),
-    textColor: String(payload.text_color ?? "#5f5f5f"),
-    heartColor: String(payload.heart_color ?? payload.text_color ?? "#5f5f5f"),
-    designText: designType.includes("wedding") ? "" : sourceText,
-    lineOne,
-    lineTwo,
-    showHeart: showHeart ? "1" : "0",
-    isInitials: isInitials ? "1" : "0",
-  });
-  if (logoUrl) params.set("logoUrl", logoUrl);
-  if (customTextVariant) params.set("customTextVariant", customTextVariant);
-  return `${baseUrl}/api/preview/candy-image?${params.toString()}`;
-};
 
 export async function buildAdminOrderSummaryEmailPayload({
   orderPayloads,
@@ -336,7 +262,7 @@ export async function buildAdminOrderSummaryEmailPayload({
       null;
     const designType = String(customItem.design_type ?? customItem.category_id ?? "").toLowerCase();
     const isBranded = designType === "branded" || String(customItem.category_id ?? "").toLowerCase() === "branded";
-    const hasLogoUrl = typeof customItem.logo_url === "string" && customItem.logo_url.trim().length > 0;
+
     const jacketTypeRaw = String(customItem.jacket_type ?? "").toLowerCase();
     const jacketRaw = String(customItem.jacket ?? "").toLowerCase();
     const jacketCombined = `${jacketTypeRaw} ${jacketRaw}`.trim();
@@ -378,7 +304,7 @@ export async function buildAdminOrderSummaryEmailPayload({
       ? hasLabelArtwork || hasLabelType
       : Number.isFinite(labelsCount) && (labelsCount ?? 0) > 0;
     const labelType = hasCustomLabels
-      ? labelTypeMap.get(String(customItem.label_type_id ?? "")) ?? (hasLabelArtwork ? "Artwork attached" : "No label selected")
+      ? labelTypeMap.get(String(customItem.label_type_id ?? "")) ?? (hasLabelArtwork ? "Artwork attached" : labelsCount ? `${labelsCount} custom labels` : "Custom labels")
       : "No";
     const labelImageUrl =
       hasCustomLabels && typeof customItem.label_image_url === "string" && customItem.label_image_url.trim()
@@ -397,28 +323,14 @@ export async function buildAdminOrderSummaryEmailPayload({
           ? customPreviewSvg
           : null
     );
-    const generatedPreviewUrl = studioDesign ? null : buildCandyPreviewUrl(customItem);
-    const studioPreview = studioDesign ? `data:image/png;base64,${(await candyDesignPng(studioDesign)).toString("base64")}` : null;
-    const legacyPreview = !studioDesign && !previewPngDataUrl && !previewSvgDataUrl
-      ? await legacyCandyPreviewPng(customItem)
-      : null;
+    const studioPreview = studioDesign ? `data:image/png;base64,${(await candyDesignPng(studioDesign, { view: "three-dimensional" })).toString("base64")}` : null;
+    // Resends have no browser capture. Render the faceted candy, including branded artwork.
+    const legacyPreview = !studioDesign && !previewPngDataUrl
+      ? await legacyCandyPreviewPng(customItem) : null;
     const legacyPreviewDataUrl = legacyPreview ? `data:image/png;base64,${legacyPreview.toString("base64")}` : null;
-    const previewSource = studioPreview ?? (
-      isBranded && hasLogoUrl
-        ? previewPngDataUrl ?? generatedPreviewUrl ?? previewSvgDataUrl
-        : previewPngDataUrl ?? previewSvgDataUrl ?? legacyPreviewDataUrl ?? generatedPreviewUrl);
-    const persistedPreviewUrl = await persistEmailPreview(
-      previewSource,
-      customOrderNumber
-    );
-    const imageUrl =
-      persistedPreviewUrl ||
-      studioPreview ||
-      generatedPreviewUrl ||
-      (typeof customItem.logo_url === "string" && customItem.logo_url.trim()) ||
-      null;
-    const fallbackImageUrl =
-      imageUrl === persistedPreviewUrl ? generatedPreviewUrl : persistedPreviewUrl;
+    const previewSource = studioPreview ?? previewPngDataUrl ?? legacyPreviewDataUrl ?? (isBranded ? null : previewSvgDataUrl);
+    const imageUrl = await persistEmailPreview(previewSource, customOrderNumber) || previewSource;
+    const fallbackImageUrl = null;
     const shouldShowHeart =
       typeof customItem.heart_color === "string" &&
       customItem.heart_color.trim().length > 0 &&

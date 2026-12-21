@@ -47,6 +47,8 @@ const nextConfig: NextConfig = {
       "default-src 'self'",
       [
         "script-src 'self' 'unsafe-inline'",
+        "https://pay.google.com",
+        "https://bzrcdn.openai.com",
         process.env.NODE_ENV === "development" ? "'unsafe-eval'" : "",
         "https://web.squarecdn.com",
         "https://sandbox.web.squarecdn.com",
@@ -62,6 +64,9 @@ const nextConfig: NextConfig = {
         .join(" "),
       [
         "connect-src 'self'",
+        "https://google.com/pay",
+        "https://pay.google.com",
+        "https://bzr.openai.com", "https://bzrcdn.openai.com",
         "https://web.squarecdn.com",
         "https://sandbox.web.squarecdn.com",
         "https://pci-connect.squareup.com",
@@ -88,7 +93,7 @@ const nextConfig: NextConfig = {
         "https://*.doubleclick.net",
       ].join(" "),
       "style-src 'self' 'unsafe-inline' https://web.squarecdn.com https://sandbox.web.squarecdn.com",
-      "font-src 'self' data: https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net",
+      "font-src 'self' data: https://cash-f.squarecdn.com https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net",
       "img-src 'self' data: blob: https:",
       "worker-src 'self' blob:",
       "base-uri 'self'",

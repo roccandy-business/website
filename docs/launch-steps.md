@@ -1,9 +1,36 @@
 # Roc Candy Operations and Release Guide
 
 Status: authoritative current operations document
-Last reviewed against the repository: 2026-11-07
+Last reviewed against the repository: 2026-12-21
 
 The site is launched and in production. Use it with `docs/architecture-notes.md`. Deferred or optional work belongs only in `docs/future-improvements.md`.
+
+## December 2026 order and checkout release
+
+Apply `docs/sql/2026-12-21-order-invoices.sql` to the target database before
+deploying the order changes. The migration is additive. It does not reconstruct
+earlier payment differences. Verify the recorded previous price against the
+provider for historical orders before sending a balance. Keep the columns if
+rolling back code and reconcile open balance invoices before rollback.
+
+Test an increased website order in Square sandbox. Save internally, review
+the recipient and difference on the order page, then send the payment link.
+Verify the signed invoice webhook receives payment and cancellation events.
+Check one confirmation for the revised total after full payment and replay the
+event to confirm duplicate suppression. For an uncertain send, inspect the
+linked invoice in Square. Retry publication only for an existing unpaid draft.
+If payment is recorded but the confirmation is pending, check the email archive
+before using Save & resend confirmation. Reconcile refunds for orders with
+multiple payments against their separate provider transactions.
+
+After a failed new invoice, correct the saved order and retry invoice creation
+on the first order of the group. Check the invoice and send the initial
+confirmation separately if needed. Never recreate an already saved order.
+
+Verify a test PDF includes its PO number and customer note. Confirm PayPal,
+Google Pay and Apple Pay on supported devices in guest checkout. Use Ads
+Manager test events and GA4 DebugView for tracking checks. Pixel debug logging
+is enabled only in development.
 
 ## Current Production Baseline
 

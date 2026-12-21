@@ -1,5 +1,5 @@
 import {
-  getCategories,
+  getCategories, getLabelTypes,
   getColorPalette,
   getFlavors,
   getOrderSlots,
@@ -41,8 +41,8 @@ export default async function NewOrderPage({ searchParams }: { searchParams?: Se
   if (draft?.completed_at) redirect(`/admin/orders/${draft.published_order_ids[0] || ""}`);
   if (draft?.source_order_id) redirect(adminDraftHref(draft));
 
-  const [categories, packagingOptions, flavors, palette, premadeCandies, settings, orders, slots, assignments] = await Promise.all([
-    getCategories(),
+  const [categories, labelTypes, packagingOptions, flavors, palette, premadeCandies, settings, orders, slots, assignments] = await Promise.all([
+    getCategories(), getLabelTypes(),
     getPackagingOptions(),
     getFlavors(),
     getColorPalette(),
@@ -106,7 +106,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams?: Se
         </p>
       ) : null}
 
-      <NewOrderForm
+      <NewOrderForm labelTypes={labelTypes}
         key={draft?.id ?? "new"}
         initialDraft={draft}
         categories={categories}

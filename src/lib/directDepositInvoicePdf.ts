@@ -11,6 +11,8 @@ type InvoiceOrder = {
 type DirectDepositInvoicePdfInput = {
   invoiceNumber: string;
   invoiceTitle: string;
+  poNumber?: string | null;
+  customerNote?: string | null;
   customerName: string | null;
   customerEmail: string | null;
   dueDate: string | null;
@@ -64,7 +66,15 @@ function wrapText(text: string, font: PDFFont, size: number, maxWidth: number) {
   if (words.length === 0) return [""];
   const lines: string[] = [];
   let line = "";
-  for (const word of words) {
+  for (let word of words) {
+    while (font.widthOfTextAtSize(word, size) > maxWidth) {
+      if (line) lines.push(line);
+      line = "";
+      let cut = 1;
+      while (cut < word.length && font.widthOfTextAtSize(word.slice(0,cut+1),size) <= maxWidth) cut++;
+      lines.push(word.slice(0,cut));
+      word = word.slice(cut);
+    }
     const next = line ? `${line} ${word}` : word;
     if (font.widthOfTextAtSize(next, size) <= maxWidth || !line) {
       line = next;
@@ -140,8 +150,19 @@ export async function buildDirectDepositInvoicePdf(input: DirectDepositInvoicePd
   });
   y -= 82;
 
-  page.drawText(cleanPdfText(input.invoiceTitle), { x: MARGIN, y, size: 12, font: bold, color: DARK });
-  y -= 26;
+  const detail = (text: string, font: PDFFont, size: number) => {
+    for (const line of wrapText(text, font, size, PAGE_WIDTH - MARGIN * 2)) {
+      ensureRoom(18);
+      page.drawText(line, { x: MARGIN, y, size, font, color: DARK });
+      y -= size + 5;
+    }
+  };
+  detail(input.invoiceTitle, bold, 12);
+  if (input.customerName && input.customerName.length > 27) detail(input.customerName, regular, 10);
+  if (input.poNumber?.trim()) detail("Purchase order: " + input.poNumber.trim(), bold, 10);
+  for (const note of input.customerNote?.split(/\r?\n/) ?? []) if (note.trim()) detail(note, regular, 10);
+  y -= 10;
+  ensureRoom(62);
 
   page.drawRectangle({ x: MARGIN, y: y - 20, width: PAGE_WIDTH - MARGIN * 2, height: 20, color: ROC_CANDY_RED });
   page.drawText("Description", { x: MARGIN + 10, y: y - 13, size: 8, font: bold, color: rgb(1, 1, 1) });

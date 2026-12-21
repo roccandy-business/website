@@ -1,4 +1,5 @@
 "use client";
+import { measureAdEvent } from "./adsPixel";
 
 declare global {
   interface Window {
@@ -15,6 +16,7 @@ export type AnalyticsItem = {
   item_brand?: string;
   price?: number;
   quantity?: number;
+  pack_count?: number;
 };
 
 type EcommercePayload = {
@@ -34,7 +36,9 @@ function roundMoney(value: number | undefined) {
 }
 
 function stripUndefined<T extends Record<string, unknown>>(value: T) {
-  return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as Partial<T>;
+  return Object.fromEntries(
+    Object.entries(value).filter(([, entry]) => entry !== undefined),
+  ) as Partial<T>;
 }
 
 function normalizeEcommercePayload(payload: EcommercePayload) {
@@ -56,6 +60,31 @@ function normalizeEcommercePayload(payload: EcommercePayload) {
 function dispatchEvent(name: string, payload: EcommercePayload) {
   if (typeof window === "undefined") return;
   const normalized = normalizeEcommercePayload(payload);
+  const event = new Map([
+    ["view_item", "contents_viewed"],
+    ["add_to_cart", "items_added"],
+    ["begin_checkout", "checkout_started"],
+    ["purchase", "order_created"],
+  ]).get(name);
+  if (event)
+    measureAdEvent(
+      event,
+      {
+        type: "contents",
+        ...(normalized.value == null
+          ? {}
+          : {
+              amount: Math.round(normalized.value * 100),
+              currency: normalized.currency || "AUD",
+            }),
+        contents: payload.items?.map((item) => ({
+          id: item.item_id,
+          content_type: "product",
+          quantity: item.quantity ?? 1,
+        })),
+      },
+      payload.transaction_id,
+    );
   window.dataLayer = Array.isArray(window.dataLayer) ? window.dataLayer : [];
   window.dataLayer.push({ ecommerce: null });
   window.dataLayer.push({
@@ -64,7 +93,10 @@ function dispatchEvent(name: string, payload: EcommercePayload) {
   });
 }
 
-function dispatchMarketingEvent(name: string, payload: Record<string, string | number | boolean | undefined>) {
+function dispatchMarketingEvent(
+  name: string,
+  payload: Record<string, string | number | boolean | undefined>,
+) {
   if (typeof window === "undefined") return;
   const normalized = stripUndefined(payload);
   window.dataLayer = Array.isArray(window.dataLayer) ? window.dataLayer : [];
@@ -88,29 +120,55 @@ function readTrackedPurchases() {
 
 function writeTrackedPurchases(values: Set<string>) {
   if (typeof window === "undefined") return;
-  window.sessionStorage.setItem(PURCHASE_TRACKED_STORAGE_KEY, JSON.stringify(Array.from(values)));
+  try {
+    window.sessionStorage.setItem(
+      PURCHASE_TRACKED_STORAGE_KEY,
+      JSON.stringify(Array.from(values)),
+    );
+  } catch {
+    /* Storage may be disabled. */
+  }
 }
 
-export function trackAddToCart(payload: { currency?: string; value?: number; items: AnalyticsItem[] }) {
+export function trackAddToCart(payload: {
+  currency?: string;
+  value?: number;
+  items: AnalyticsItem[];
+}) {
   dispatchEvent("add_to_cart", payload);
 }
 
-export function trackViewItem(payload: { currency?: string; value?: number; items: AnalyticsItem[] }) {
+export function trackViewItem(payload: {
+  currency?: string;
+  value?: number;
+  items: AnalyticsItem[];
+}) {
   dispatchEvent("view_item", payload);
 }
 
-export function trackBeginCheckout(payload: { currency?: string; value?: number; items: AnalyticsItem[] }) {
+export function trackBeginCheckout(payload: {
+  currency?: string;
+  value?: number;
+  items: AnalyticsItem[];
+}) {
   dispatchEvent("begin_checkout", payload);
 }
 
-export function trackEnquiryFormStart(payload: { leadType: string; sourcePage: string }) {
+export function trackEnquiryFormStart(payload: {
+  leadType: string;
+  sourcePage: string;
+}) {
   dispatchMarketingEvent("enquiry_form_start", {
     lead_type: payload.leadType,
     source_page: payload.sourcePage,
   });
 }
 
-export function trackGenerateLead(payload: { leadType: string; sourcePage: string }) {
+export function trackGenerateLead(payload: {
+  leadType: string;
+  sourcePage: string;
+}) {
+  measureAdEvent("lead_created", { type: "customer_action" });
   dispatchMarketingEvent("generate_lead", {
     lead_type: payload.leadType,
     source_page: payload.sourcePage,

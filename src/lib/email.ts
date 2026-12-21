@@ -874,6 +874,18 @@ async function sendCustomerOrderEmailWithStatus(
   });
 }
 
+export async function sendArtworkEmail(to: string[], order: AdminOrderSummaryEmailPayload) {
+  const detail = order.customDetails;
+  const image = await buildInlineAttachment([detail?.imageDataUrl, detail?.imageUrl], "candy-artwork", "candy-artwork");
+  if (!image.attachment) throw new Error("No 3D candy artwork available. Check the saved design.");
+  return sendEmail({
+    to, subject: `Roc Candy artwork · ${order.orderNumber || "Your order"}`,
+    text: "Here is the updated candy artwork for your order.",
+    html: '<p>Here is the updated candy artwork for your order.</p><img src="cid:candy-artwork" width="400" alt="Updated candy artwork">',
+    attachments: [image.attachment],
+  });
+}
+
 /** Sends the paid website-order confirmation and tax invoice. */
 export async function sendCustomerOrderSummaryEmail(to: string[], order: AdminOrderSummaryEmailPayload) {
   return sendCustomerOrderEmailWithStatus(to, order, "paid");

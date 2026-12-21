@@ -2,7 +2,7 @@
 
 Status: deferred improvements and external verification only
 
-Last reviewed against the repository: 2026-11-10
+Last reviewed against the repository: 2026-12-21
 
 The website and its current admin workspace are implemented. This is the single
 place for work that is deliberately deferred, optional, or dependent on an
@@ -25,14 +25,14 @@ to build every item.
 
 ### Analytics and advertising
 
-The administrator is satisfied with the current GTM/GA4 setup. Broad tag or
-conversion changes are not proposed. The reported GA4 ecommerce item-revenue
-discrepancy remains deferred until the administrator chooses to investigate it.
-Compare emitted purchase/item values with the corresponding order and GA4
-report before proposing a change; no new live payment is authorised by this item.
-
-Owner: business/marketing administrator, with the development maintainer
-investigating the purchase payload when requested.
+The business/marketing administrator owns the live checks. After release,
+compare a custom order with multiple packs against GA4 item revenue and the
+pack_count parameter. Check ChatGPT Ads Manager for page views, designer
+visits, cart additions, checkout starts, purchases and leads. Check the
+Merchant Center Store Quality wallet count after its 30-day validation window.
+The development maintainer confirmed that the revised checkout policy enabled
+Google Pay in a browser replay. Apple Pay and provider dashboards still need
+external verification. No new live payment is authorised by these checks.
 
 ### Production checks
 
@@ -61,7 +61,9 @@ mandatory daily checklist or customer-approval gate.
    actions, image validation, font layout and export routes against mocked auth
    and storage/database adapters. The combined-order integration test covers
    Studio saves, unsent drafts, order creation, remakes and resent confirmation
-   PNGs. Broader normal-login regressions remain an optional extension.
+   PNGs. The Studio tests select the text layer before editing and exercise
+   multiline spacing and local font artwork. Broader normal-login regressions
+   remain an optional extension.
 2. **Order-draft autosave.** Studio recovery is now scoped to each design/order
    tab and browser tab, including embedded editing and migration of older browser
    recovery. Quiet autosave of already-saved server order drafts remains optional;
@@ -138,6 +140,15 @@ customer communications. Re-open any of these only with a new approved brief.
 
 ## Change log
 
+- 2026-12-21 — Adopted one GA4 item per custom job, added ChatGPT Ads
+  measurement and verified the checkout policy correction in a browser replay.
+  Retained dashboard and device verification. Updated Studio regression tests
+  and verified recovery after a simulated post-save invoice failure. The
+  administrator deferred further changes to jacket ordering and pinstripes.
+
+- 2026-12-16 — Reproduced custom-item GA4 pricing and post-save invoice
+  rejection with synthetic data. Recorded the Studio browser setup failure.
+  Live dashboard impact remains unverified.
 - 2026-11-10 — Removed the redundant design-page heading and inline library strip.
   Moved catalogue browsing into a lazy-loaded toolbar drawer with independent
   search/pagination, preserving navigation safeguards. Moved browser recovery

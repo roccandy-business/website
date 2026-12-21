@@ -34,6 +34,10 @@ export function resolveSiteDesignerDefaults(
 export const siteFontSizePercent = (size: number) =>
   Math.round((size / SITE_DESIGNER_DEFAULTS.faceDiameter) * 100000) / 1000;
 
+export function stackedTextStyle(rows: number) {
+  return rows === 3 ? { offsets: [-146, 0, 146], size: 136 } : { offsets: [-82, 82], size: 144 };
+}
+
 export type CustomTextLayout =
   | { kind: "straight"; text: string }
   | { kind: "singleArc"; text: string }

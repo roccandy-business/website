@@ -97,7 +97,7 @@ export async function candyTextGeometry(
               midpoint = advance + glyphAdvance / 2 - lineWidth / 2;
             advance += glyphAdvance + layer.spacing;
             let x = midpoint,
-              y = (lineIndex - (lines.length - 1) / 2) * size * 1.15,
+              y = (lineIndex - (lines.length - 1) / 2) * size * (layer.lineHeight ?? 1.15),
               rotation = 0;
             if (layer.curve !== "straight") {
               const r = layer.arcRadius ?? 320,

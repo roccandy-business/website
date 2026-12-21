@@ -1,3 +1,4 @@
+import { AdsPageViews } from "./AdsPageViews";
 import Script from "next/script";
 
 export function Analytics() {
@@ -7,6 +8,7 @@ export function Analytics() {
 
   return (
     <>
+      <AdsPageViews />
       {loadDirectGa ? (
         <>
           <Script

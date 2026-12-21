@@ -745,7 +745,7 @@ function DesignLayerSvg({
                   <tspan
                     key={i}
                     x="0"
-                    y={(i - (lines.length - 1) / 2) * size * 1.15}
+                    y={(i - (lines.length - 1) / 2) * size * (l.lineHeight ?? 1.15)}
                   >
                     {line || " "}
                   </tspan>

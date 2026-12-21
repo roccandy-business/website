@@ -82,7 +82,7 @@ export async function GET(request: Request) {
   const isWedding = Boolean(lineOne || lineTwo);
   // Short custom text previously fell through the 30px single-name fallback.
   // Keep that six-character baseline while scaling shorter designs explicitly.
-  const singleTextSize = customTextVariant === "short" ? `${30 * shortCandyTextScale(designText)}px` : designText.length > 12 ? "32px" : designText.length > 9 ? "36px" : "40px";
+  const singleTextSize = customTextVariant === "short" ? `${Math.round(300 * shortCandyTextScale(designText)) / 10}px` : designText.length > 12 ? "32px" : designText.length > 9 ? "36px" : "40px";
 
   const outerBackground =
     mode === "rainbow"

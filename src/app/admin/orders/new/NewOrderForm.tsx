@@ -1,5 +1,6 @@
 "use client";
 
+import { validAdminPhone, phoneError } from "@/lib/adminPhone";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import Image from "next/image";
@@ -53,8 +54,8 @@ import { formatFullDateLabel, formatOrderDescription } from "../productionSchedu
 import { paletteSections } from "@/app/admin/settings/palette";
 import {
   countCustomTextLetters,
-  LONG_CUSTOM_TEXT_MAX_LENGTH,
-  LONG_CUSTOM_TEXT_MAX_SPACES,
+  sanitizeAdminText,
+
   sanitizeCustomTextInput,
   SHORT_CUSTOM_TEXT_MAX_LENGTH,
 } from "@/app/quote/quoteBuilderShared";
@@ -420,6 +421,7 @@ function PalettePicker({
 
 type Props = {
   categories: Category[];
+  labelTypes?: import("@/lib/data").LabelType[];
   packagingOptions: PackagingOption[];
   flavors: Flavor[];
   palette: ColorPaletteRow[];
@@ -460,7 +462,7 @@ const SHARED_INVOICE_FIELD_NAMES = new Set([
   "suburb",
   "postcode",
   "state",
-  "customer_note",
+  "customer_note", "po_number",
 ]);
 
 const emptyInvoiceOrderDraft = (id: string): InvoiceOrderDraft => ({
@@ -564,6 +566,7 @@ const orderTitleFromDetails = ({
 };
 
 export function NewOrderForm({
+  labelTypes = [],
   categories,
   packagingOptions,
   flavors,
@@ -625,6 +628,7 @@ export function NewOrderForm({
   const [sharedSuburb, setSharedSuburb] = useState(customerDefaults?.suburb ?? "");
   const [sharedPostcode, setSharedPostcode] = useState(customerDefaults?.postcode ?? "");
   const [sharedState, setSharedState] = useState(customerDefaults?.state ?? "");
+  const [poNumber, setPoNumber] = useState(customerDefaults?.po_number ?? "");
   const [sharedCustomerNote, setSharedCustomerNote] = useState(customerDefaults?.customer_note ?? "");
   const formRef = useRef<HTMLFormElement | null>(null);
   const navigation = useAdminNavigation();
@@ -632,7 +636,7 @@ export function NewOrderForm({
   const submitLock = useRef(false);
   const candyPreviewRef = useRef<HTMLElement | null>(null);
   const scheduleSubmitButtonRef = useRef<HTMLButtonElement | null>(null);
-  const sendUpdatedInvoiceInputRef = useRef<HTMLInputElement | null>(null);
+
   const batchWeightMismatchApprovedInputRef = useRef<HTMLInputElement | null>(null);
   const previousPackagingOptionIdRef = useRef<string | null>(initialOrder?.packaging_option_id ?? null);
   const initialDraftTab = initialDraft?.payload.orders.find(tab => tab.id === initialDraft.payload.activeOrderId);
@@ -644,7 +648,7 @@ export function NewOrderForm({
   const [categoryId, setCategoryId] = useState(initialCategoryId);
   const [packagingOptionId, setPackagingOptionId] = useState(initialOrder?.packaging_option_id ?? "");
   const [quantity, setQuantity] = useState(initialDraftFields?.quantity ?? (initialOrder?.quantity ? formatInputNumber(initialOrder.quantity, 0) : ""));
-  const [customLabelsOptIn, setCustomLabelsOptIn] = useState(initialDraftFields ? initialDraftFields.labels_opt_in === "on" : Boolean(Number(initialOrder?.labels_count) > 0));
+  const [customLabelsOptIn, setCustomLabelsOptIn] = useState(initialDraftFields ? initialDraftFields.labels_opt_in === "on" : Boolean(Number(initialOrder?.labels_count) > 0 || (initialOrder?.labels_count == null && (initialOrder?.label_type_id || initialOrder?.label_image_url))));
   const [labelsCount, setLabelsCount] = useState(initialDraftFields?.labels_count ?? (initialOrder?.labels_count ? formatInputNumber(initialOrder.labels_count, 0) : ""));
   const [jarLidColor, setJarLidColor] = useState(initialOrder?.jar_lid_color ?? "");
   const [jacket, setJacket] = useState(initialDesign ? designLegacyFields(initialDesign).jacket : initialOrder?.jacket ?? "");
@@ -698,6 +702,7 @@ export function NewOrderForm({
     initialOrder?.ingredient_labels_count ? formatInputNumber(initialOrder.ingredient_labels_count, 0) : "",
   );
   const [labelFileName, setLabelFileName] = useState(initialOrder?.label_image_url ? "Existing artwork" : "");
+  const [labelTypeId, setLabelTypeId] = useState(initialOrder?.label_type_id ?? "");
   const [labelImageUrl, setLabelImageUrl] = useState(initialOrder?.label_image_url ?? "");
   const [labelImageError, setLabelImageError] = useState<string | null>(null);
   const [labelImageSummary, setLabelImageSummary] = useState<ImageOptimizationSummary | null>(null);
@@ -1006,7 +1011,7 @@ export function NewOrderForm({
   const previewCustomTextVariant =
     categoryId === "custom-1-6" ? "short" : categoryId === "custom-7-14" ? "long" : undefined;
   const customTextLimit =
-    categoryId === "custom-7-14" ? LONG_CUSTOM_TEXT_MAX_LENGTH : SHORT_CUSTOM_TEXT_MAX_LENGTH;
+    categoryId === "custom-7-14" ? 16 : SHORT_CUSTOM_TEXT_MAX_LENGTH;
   const customTextVariant = categoryId === "custom-7-14" ? "long" : "short";
   const designTextValue = useMemo(() => {
     if (candyDesign) return designLegacyFields(candyDesign).design_text;
@@ -1337,8 +1342,8 @@ export function NewOrderForm({
     return {
       id: draftId,
       fields: {
-        // Some historical fields (for example the production description and
-        // label type) are not editable controls in this form. Keep them when
+        // Some historical fields, including the production description,
+        // are not editable controls in this form. Keep them when
         // a remake tab is captured during tab switching or review.
         ...activeInvoiceDraft?.fields,
         ...fields,
@@ -1373,6 +1378,7 @@ export function NewOrderForm({
         heart_color: isWedding && !isAdminPremadeOrder ? heartColor : "",
         flavor: isAdminPremadeOrder ? adminPremadeFlavor : flavor,
         logo_url: isBranded && !isAdminPremadeOrder ? logoUrl : "",
+        label_type_id: customLabelsOptIn ? labelTypeId : "",
         label_image_url: !isAdminPremadeOrder && customLabelsOptIn ? labelImageUrl : "",
         admin_premade_mode: adminPremadeMode,
         admin_premade_candy_id: adminPremadeCandyId,
@@ -1443,6 +1449,7 @@ export function NewOrderForm({
     setIngredientLabelsOptIn(fields.ingredient_labels_opt_in === "on");
     setIngredientLabelsCount(fields.ingredient_labels_count ?? "");
     setLabelFileName(fields.label_image_url ? "Existing artwork" : "");
+    setLabelTypeId(fields.label_type_id ?? "");
     setLabelImageUrl(fields.label_image_url ?? "");
     setLabelImageError(null);
     setLabelImageSummary(null);
@@ -1685,6 +1692,7 @@ export function NewOrderForm({
   useEffect(() => {
     if (!customLabelsOptIn) {
       setLabelsCount("");
+      setLabelTypeId("");
       setLabelFileName("");
       setLabelImageUrl("");
       setLabelImageSummary(null);
@@ -1835,7 +1843,7 @@ export function NewOrderForm({
     first_name: sharedFirstName, last_name: sharedLastName, customer_email: sharedEmail,
     phone: sharedPhone, organization_name: sharedOrganizationName, pickup: deliveryMode === "pickup" ? "on" : "",
     address_line1: sharedAddressLine1, address_line2: sharedAddressLine2, suburb: sharedSuburb,
-    postcode: sharedPostcode, state: sharedState, customer_note: sharedCustomerNote,
+    postcode: sharedPostcode, state: sharedState, po_number: poNumber, customer_note: sharedCustomerNote,
   };
   const savePrivateDraft = async () => {
     if (draftBusy.current || submitLock.current) return false;
@@ -1908,14 +1916,20 @@ export function NewOrderForm({
       className="space-y-6"
       onSubmit={(event) => {
         if (submitLock.current || draftBusy.current) { event.preventDefault(); return; }
+        if (!isAdminPremadeOrder && !validAdminPhone(sharedPhone)) {
+          event.preventDefault();
+          setSaveError(phoneError);
+          const phone = formRef.current?.querySelector<HTMLInputElement>('input[name="phone"]');
+          phone?.setCustomValidity(phoneError);
+          phone?.reportValidity();
+          return;
+        }
         if (invoiceDraftMode && !isAdminPremadeOrder && !reviewMode) {
           event.preventDefault();
           openReview();
           return;
         }
-        if (sendUpdatedInvoiceInputRef.current) {
-          sendUpdatedInvoiceInputRef.current.value = "";
-        }
+
         if (batchWeightMismatchApprovedInputRef.current) {
           batchWeightMismatchApprovedInputRef.current.value = "";
         }
@@ -1954,22 +1968,10 @@ export function NewOrderForm({
             batchWeightMismatchApprovedInputRef.current.value = "on";
           }
         }
-        if (shouldOfferUpdatedInvoice) {
-          const changeLines = buildUpdatedInvoiceChangeLines();
-          if (changeLines.length > 0) {
-            const sendReplacementInvoice = window.confirm(
-              [
-                "Send the customer a replacement invoice with these changes?",
-                "",
-                ...changeLines,
-                "",
-                "OK sends the replacement invoice. Cancel saves the order without sending one.",
-              ].join("\n"),
-            );
-            if (sendReplacementInvoice && sendUpdatedInvoiceInputRef.current) {
-              sendUpdatedInvoiceInputRef.current.value = "on";
-            }
-          }
+        const intent = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
+        if (intent === "save_and_invoice" && !window.confirm(["Send an updated invoice to the customer?", ...buildUpdatedInvoiceChangeLines()].join("\n"))) {
+          event.preventDefault();
+          return;
         }
         setSaveError(null);
         submitLock.current = true;
@@ -2010,7 +2012,7 @@ export function NewOrderForm({
       {invoiceDraftMode && reviewMode ? (
         <input type="hidden" name="admin_invoice_orders_json" value={reviewPayload} />
       ) : null}
-      <input ref={sendUpdatedInvoiceInputRef} type="hidden" name="send_updated_invoice" defaultValue="" />
+
       <input ref={batchWeightMismatchApprovedInputRef} type="hidden" name="batch_weight_mismatch_approved" defaultValue="" />
       <OrderEditWorkspace editing={isEditMode} hasInvoice={!reviewMode && !isAdminPremadeOrder} invoice={!reviewMode && !isAdminPremadeOrder && !invoiceDraftMode ? (
         <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
@@ -2084,9 +2086,10 @@ export function NewOrderForm({
             <label className="text-xs uppercase tracking-[0.2em] text-zinc-500">
               Phone number
               <input
-                name="phone"
+                name="phone" type="tel" aria-invalid={!validAdminPhone(sharedPhone)}
+                onBlur={e => e.target.setCustomValidity(validAdminPhone(e.target.value) ? "" : phoneError)}
                 value={sharedPhone}
-                onChange={(event) => setSharedPhone(event.target.value)}
+                onChange={(event) => { event.target.setCustomValidity(""); setSharedPhone(event.target.value); }}
                 className="mt-2 w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900"
               />
             </label>
@@ -2158,7 +2161,10 @@ export function NewOrderForm({
               </div>
             </div>
           ) : null}
-          <label className="mt-5 block">
+          <label className="block text-xs font-semibold">Purchase order number
+              <input className="mt-1 block w-full rounded-lg border border-zinc-200 p-2 text-sm" name="po_number" maxLength={80} value={poNumber} onChange={e=>setPoNumber(e.target.value)} />
+            </label>
+            <label className="mt-5 block">
             <span className="admin-card-title text-zinc-900">Customer Note</span>
             <textarea
               name="customer_note"
@@ -2257,9 +2263,10 @@ export function NewOrderForm({
               <label className="text-xs uppercase tracking-[0.2em] text-zinc-500">
                 Phone number
                 <input
-                  name="phone"
+                  name="phone" type="tel" aria-invalid={!validAdminPhone(sharedPhone)}
+                onBlur={e => e.target.setCustomValidity(validAdminPhone(e.target.value) ? "" : phoneError)}
                   value={sharedPhone}
-                  onChange={(event) => setSharedPhone(event.target.value)}
+                  onChange={(event) => { event.target.setCustomValidity(""); setSharedPhone(event.target.value); }}
                   className="mt-2 min-h-11 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900"
                 />
               </label>
@@ -2331,6 +2338,9 @@ export function NewOrderForm({
                 </div>
               </div>
             ) : null}
+            <label className="block text-xs font-semibold">Purchase order number
+              <input className="mt-1 block w-full rounded-lg border border-zinc-200 p-2 text-sm" name="po_number" maxLength={80} value={poNumber} onChange={e=>setPoNumber(e.target.value)} />
+            </label>
             <label className="mt-5 block">
               <span className="admin-card-title text-zinc-900">Customer Note</span>
               <textarea
@@ -2565,6 +2575,7 @@ export function NewOrderForm({
           <input type="hidden" name="admin_discount_type" value={isAdminPremadeOrder ? "none" : discountType} />
           <input type="hidden" name="admin_discount_value" value={isAdminPremadeOrder ? "" : discountValue} />
           <input type="hidden" name="admin_price_override" value={isAdminPremadeOrder ? "" : priceOverride} />
+          <input type="hidden" name="labels_opt_in" value={customLabelsOptIn ? "on" : "off"} />
           <input type="hidden" name="ingredient_labels_opt_in" value={isAdminPremadeOrder ? "off" : ingredientLabelsOptIn ? "on" : "off"} />
           {isEditMode && initialOrder ? (
             <>
@@ -3049,6 +3060,12 @@ export function NewOrderForm({
 
               {customLabelsOptIn ? (
                 <div className="mt-4 text-xs uppercase tracking-[0.2em] text-zinc-500">
+                  <label className="mb-3 block">Label type
+                    <select name="label_type_id" className="mt-1 block w-full rounded-lg border p-2" value={labelTypeId} onChange={e => setLabelTypeId(e.target.value)}>
+                      <option value="">Type unspecified</option>
+                      {labelTypes.filter(t => t.id === labelTypeId || !selectedPackagingOption?.label_type_ids?.length || selectedPackagingOption.label_type_ids.includes(t.id)).map(t => <option key={t.id} value={t.id}>{t.shape} {t.dimensions}</option>)}
+                    </select>
+                  </label>
                   <label htmlFor="label-artwork-upload">Label artwork</label>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <input
@@ -3249,7 +3266,7 @@ export function NewOrderForm({
                     value={customText}
                     maxLength={customTextVariant === "short" ? SHORT_CUSTOM_TEXT_MAX_LENGTH : undefined}
                     onChange={(event) =>
-                      setCustomText(sanitizeCustomTextInput(event.target.value || "", customTextVariant))
+                      setCustomText(customTextVariant === "long" ? sanitizeAdminText(event.target.value) : sanitizeCustomTextInput(event.target.value, "short"))
                     }
                     className="mt-2 w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900"
                     placeholder="Your text"
@@ -3257,7 +3274,7 @@ export function NewOrderForm({
                   <div className="mt-1 flex items-center justify-between gap-3 text-[11px] normal-case tracking-normal text-zinc-500">
                     <span>
                       {categoryId === "custom-7-14"
-                        ? `${LONG_CUSTOM_TEXT_MAX_LENGTH} letters max, ${LONG_CUSTOM_TEXT_MAX_SPACES} spaces max`
+                        ? "Up to 8 letters on each arc, separated by a space. Three rows up to 14 letters."
                         : `Up to ${SHORT_CUSTOM_TEXT_MAX_LENGTH} letters`}
                     </span>
                     <span>{`${customTextVariant === "long" ? countCustomTextLetters(customText || "") : (customText || "").length}/${customTextLimit}`}</span>
@@ -3752,13 +3769,20 @@ export function NewOrderForm({
                   ? "Saving..."
                   : "Creating invoice..."
                 : isEditMode
-                  ? "Save order"
+                  ? "Save internally"
                   : isAdminPremadeOrder
                     ? "Add to Orders"
                     : reviewMode
                       ? "Create draft invoice & send order confirmation"
                       : "Create Invoice"}
             </AdminSubmitButton>
+            {isEditMode && !isAdminPremadeOrder && (
+              <>
+                <AdminSubmitButton type="submit" pendingLabel="Sending…" name="submit_intent" value="save_and_artwork" disabled={isSubmittingOrder || !sharedEmail.trim() || !batchWeightsValid || Boolean(pricingError)} className="rounded border px-3 py-2 text-sm disabled:opacity-50">Save &amp; send artwork</AdminSubmitButton>
+                {(shouldOfferUpdatedInvoice || (initialOrder?.square_invoice_id && isDirectDepositPdfInvoicePaymentMethod(initialOrder.payment_method))) &&
+                  <AdminSubmitButton type="submit" pendingLabel="Sending…" name="submit_intent" value="save_and_invoice" disabled={isSubmittingOrder || !sharedEmail.trim() || !batchWeightsValid || Boolean(pricingError)} className="rounded border px-3 py-2 text-sm disabled:opacity-50">Save &amp; send updated invoice</AdminSubmitButton>}
+              </>
+            )}
             {isEditMode && !isAdminPremadeOrder ? (
               <AdminSubmitButton pendingLabel={isEditMode ? "Saving order…" : "Creating order…"}
                 type="submit"

@@ -1,3 +1,4 @@
+import { reconcileBalance } from "@/lib/reconcileBalance";
 import { createHmac, timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
 import { supabaseAdminClient } from "@/lib/supabase/admin";
@@ -16,6 +17,7 @@ type SquareInvoiceWebhookPayload = {
         id?: string;
         version?: number;
         status?: string;
+        payment_requests?: { total_completed_amount_money?: {amount?:number; currency?:string} }[];
         public_url?: string;
         created_at?: string;
         updated_at?: string;
@@ -106,6 +108,14 @@ export async function POST(request: Request) {
   }
 
   if (!orders || orders.length === 0) {
+    if (["PAID","CANCELED"].includes(invoice.status ?? "")) {
+      try {
+        await reconcileBalance(invoice.id, invoice.status!, payload.data?.object?.invoice?.payment_requests ?? [], invoice.updatedAt || payload.created_at || new Date().toISOString());
+      } catch (error) {
+        console.error("Balance reconciliation failed", error);
+        return NextResponse.json({error:"Balance reconciliation failed"},{status:500});
+      }
+    }
     return NextResponse.json({ ok: true });
   }
   const orderIds = orders.map((order) => order.id);

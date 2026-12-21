@@ -1,3 +1,4 @@
+import { websiteBalance } from "@/lib/websiteBalance";
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { AdminLink } from "../../AdminNavigationFeedback";
@@ -155,6 +156,8 @@ export function OrderSummary({
                 ? "Fully refunded"
                 : state.partialRefund
                   ? "Partially refunded"
+                  : websiteBalance(order) > 0 ? "Balance outstanding"
+                  : websiteBalance(order) < 0 ? "Review refund"
                   : state.paid
                     ? "Paid"
                     : state.internal
@@ -448,12 +451,15 @@ export function OrderSummary({
           </Card>
           <Card title="Payment & pricing" id="order-payment">
             <dl className={fields}>
+              {order.po_number && <Field label="Purchase order">{order.po_number}</Field>}
               <Field label="Total">{formatMoney(order.total_price)}</Field>
               <Field label="Payment status">
                 {state.hasRefund
                   ? state.partialRefund
                     ? "Partially refunded"
                     : "Fully refunded"
+                  : websiteBalance(order) > 0 ? "Balance outstanding"
+                  : websiteBalance(order) < 0 ? "Review refund"
                   : state.paid
                     ? "Paid"
                     : "Unconfirmed"}
