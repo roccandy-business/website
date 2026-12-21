@@ -1,10 +1,10 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeftRight, ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { ImageOptimizationStatus } from "@/components/ImageOptimizationStatus";
 import { SiteUsps } from "@/components/SiteUsps";
 import type {
@@ -485,12 +485,24 @@ export function QuoteBuilder({
     (pinstripeJacket ? Number(settings.jacket_pinstripe) || 0 : 0);
   const prePackagingPrice = (hasBasePrice ? basePrice : 0) + selectedJacketExtrasPrice;
   const hasPrePackagingPrice = hasBasePrice || selectedJacketExtrasPrice > 0;
-  const isAwaitingSelection = !result && !hasPrePackagingPrice;
-  const shouldUseCompactPriceBubble = !result && !showSubtype;
-  const minimumPriceBubbleWidth = shouldUseCompactPriceBubble ? 0 : 220;
-  const minimumPriceBubbleWidthRef = useRef(minimumPriceBubbleWidth);
-  minimumPriceBubbleWidthRef.current = minimumPriceBubbleWidth;
-  const subtitle = subtitleLabel;
+  const designerLinks = (
+    <nav aria-label="Switch candy designer" className="order-1 flex shrink-0 items-center">
+      <span className="hidden text-[11px] text-zinc-600 min-[380px]:inline md:mr-1 md:text-xs">Switch to</span>
+      <div className="grid grid-cols-2 divide-x divide-pink-100">
+        {(["text", "weddings", "branded"] as const)
+          .filter((type) => type !== orderType)
+          .map((type) => (
+            <a
+              key={type}
+              href={buildDesignerPath({ orderType: type })}
+              className="inline-flex h-10 w-[68px] items-center justify-center text-[12px] font-semibold capitalize text-[#ae355f] hover:underline focus-visible:outline-pink-600 md:w-[88px] md:text-sm"
+            >
+              {type}
+            </a>
+          ))}
+      </div>
+    </nav>
+  );
   const deriveInitial = (value: string) => (value.trim().charAt(0) || "").toUpperCase();
   const handleSubtypeChange = (nextSubtype: string) => {
     if (nextSubtype === categoryId) return;
@@ -1397,7 +1409,7 @@ export function QuoteBuilder({
       };
 
       reset();
-      const currentMinimumWidth = minimumPriceBubbleWidthRef.current;
+      const currentMinimumWidth = 220;
       const measured =
         Math.ceil(
           Math.max(wrap.getBoundingClientRect().width, stickyEl.getBoundingClientRect().width, currentMinimumWidth)
@@ -1441,7 +1453,7 @@ export function QuoteBuilder({
       }
       const width = Math.min(
         lockedWidth,
-        Math.max(minimumPriceBubbleWidthRef.current, window.innerWidth - 16),
+        Math.max(220, window.innerWidth - 16),
       );
       wrap.style.height = `${stickyHeight}px`;
       wrap.style.width = `${width}px`;
@@ -1499,17 +1511,13 @@ export function QuoteBuilder({
   return (
     <div className="relative space-y-6">
       <section className="pt-10 text-center lg:mx-auto lg:max-w-5xl">
-        <TitleTag className="site-page-title text-[rgb(146,146,177)]">
+        <TitleTag
+          className="site-page-title text-[rgb(146,146,177)]"
+          style={{ fontSize: "min(var(--type-public-page-h1-size), 8vw)" }}
+        >
           {mainTitle}
         </TitleTag>
-        <nav aria-label="Switch candy designer" className="mt-3 flex flex-wrap justify-center gap-1.5">
-          {([["Wedding initials","weddings-initials"],["Wedding names","weddings-both-names"],["Text 1–6","custom-1-6"],["Text 7–14","custom-7-14"],["Branded","branded"]] as const).map(([label,id]) =>
-            <a key={id} href={buildDesignerPath({categoryId:id,orderType:id === "branded" ? "branded" : id.startsWith("custom") ? "text" : "weddings"})}
-              aria-current={categoryId === id ? "page" : undefined}
-              className="rounded-full border border-pink-200 px-3 py-2 text-sm font-semibold text-pink-800 hover:bg-pink-50 aria-[current=page]:bg-pink-100">{label}</a>)}
-        </nav>
         <SiteUsps className="mt-3" />
-        {subtitle && <p className="mt-2 text-[24px] font-medium text-[rgb(146,146,177)]">{subtitle}</p>}
       </section>
 
       <div ref={priceSectionRef} className="relative min-w-0 space-y-6 lg:mx-auto lg:max-w-5xl">
@@ -1517,13 +1525,7 @@ export function QuoteBuilder({
         <div ref={priceWrapRef} className="relative mx-auto w-fit max-w-full overflow-visible">
           <div ref={priceStickyRef} className="w-fit max-w-full overflow-visible">
             <div
-              className={`relative w-[calc(100vw-40px)] max-w-[350px] border border-zinc-200 bg-white p-2 shadow-sm shadow-lg md:w-auto md:max-w-none md:p-3 lg:shadow-lg ${
-                shouldUseCompactPriceBubble || isAwaitingSelection
-                  ? "min-w-0"
-                  : "min-w-0 md:min-w-[320px] lg:min-w-[420px]"
-              } ${
-                showSubtype ? "md:min-w-[480px] lg:min-w-[480px]" : ""
-              } ${
+              className={`relative w-[calc(100vw-40px)] max-w-[350px] border border-zinc-200 bg-white p-2 shadow-sm shadow-lg md:w-[520px] md:max-w-none md:p-3 lg:shadow-lg ${
                 showBreakdown ? "rounded-t-2xl rounded-b-none" : "rounded-2xl"
               }`}
             >
@@ -1596,43 +1598,7 @@ export function QuoteBuilder({
                   ) : null}
                 </div>
 
-                {showSubtype ? (
-                  <div className="order-1 flex w-0 min-w-0 flex-1 items-center justify-center gap-1">
-                    {ORDER_SUBTYPES[orderType]?.map((sub, index) => {
-                      const isActive = categoryId === sub.id;
-                      return (
-                        <Fragment key={sub.id}>
-                          {index > 0 ? (
-                            <ArrowLeftRight
-                              className="h-3.5 w-3.5 shrink-0 text-[#c87093]"
-                              strokeWidth={2.4}
-                              aria-hidden="true"
-                            />
-                          ) : null}
-                          <button
-                            type="button"
-                            onClick={() => handleSubtypeChange(sub.id)}
-                            className="inline-flex h-6 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full px-1 text-[10px] font-semibold normal-case leading-none tracking-[0.01em]"
-                            style={{
-                              backgroundColor: isActive ? "rgb(247,228,236)" : "rgb(255,255,255)",
-                              borderColor: isActive ? "rgb(219,166,190)" : "rgb(239,232,239)",
-                              borderWidth: "0.5px",
-                              borderStyle: "solid",
-                              color: isActive ? "rgb(102,85,95)" : "rgb(124,121,131)",
-                              fontFamily: "var(--font-body), sans-serif",
-                            }}
-                          >
-                            {toTitleCase(sub.label)}
-                          </button>
-                        </Fragment>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <span className="order-1 min-w-0 flex-1 truncate text-left text-[10px] font-semibold text-zinc-500">
-                    {mainTitle}
-                  </span>
-                )}
+                {designerLinks}
 
                 <button
                   type="button"
@@ -1697,40 +1663,7 @@ export function QuoteBuilder({
                         {loading ? "Calculating..." : "Select order type"}
                       </span>
                     ) : null}
-                    {showSubtype && (
-                      <div className="flex flex-wrap items-center justify-center gap-1.5 sm:flex-nowrap sm:justify-end">
-                        {ORDER_SUBTYPES[orderType]?.map((sub, index) => {
-                          const isActive = categoryId === sub.id;
-                          return (
-                            <Fragment key={sub.id}>
-                              {index > 0 ? (
-                                <span
-                                  aria-hidden="true"
-                                  className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[rgb(250,243,247)] text-[#c87093]"
-                                >
-                                  <ArrowLeftRight className="h-3 w-3" strokeWidth={2.4} />
-                                </span>
-                              ) : null}
-                              <button
-                                type="button"
-                                onClick={() => handleSubtypeChange(sub.id)}
-                                className="inline-flex h-7 items-center justify-center whitespace-nowrap rounded-full px-2.5 text-[10px] font-semibold normal-case leading-none tracking-[0.04em] transition sm:h-8 sm:px-3 sm:text-[11px] sm:tracking-[0.06em]"
-                                style={{
-                                  backgroundColor: isActive ? "rgb(247,228,236)" : "rgb(255,255,255)",
-                                  borderColor: isActive ? "rgb(219,166,190)" : "rgb(239,232,239)",
-                                  borderWidth: "0.5px",
-                                  borderStyle: "solid",
-                                  color: isActive ? "rgb(102,85,95)" : "rgb(124,121,131)",
-                                  fontFamily: "var(--font-body), sans-serif",
-                                }}
-                              >
-                                {toTitleCase(sub.label)}
-                              </button>
-                            </Fragment>
-                          );
-                        })}
-                      </div>
-                    )}
+                    {designerLinks}
                   </div>
                 </div>
               </div>
@@ -1759,11 +1692,11 @@ export function QuoteBuilder({
           </div>
         </div>
 
-        <div className={`flex flex-col gap-6 ${needsSubtypeSelection ? "opacity-40 pointer-events-none" : ""}`}>
+        <div className="flex flex-col gap-6">
           {/* Step 2: Packaging (single selection) */}
           <div
             ref={packagingSectionRef}
-            className={`order-4 scroll-mt-52 mt-4 w-full border-t border-zinc-200 pt-4 space-y-3 md:scroll-mt-40 ${
+            className={`${needsSubtypeSelection ? "opacity-40 pointer-events-none" : ""} order-4 scroll-mt-52 mt-4 w-full border-t border-zinc-200 pt-4 space-y-3 md:scroll-mt-40 ${
               mobileStep === 2 ? "" : "hidden md:block"
             }`}
           >
@@ -2357,7 +2290,26 @@ export function QuoteBuilder({
               <div>
                 <h2 className="site-small-title text-zinc-900">Design</h2>
               </div>
-          <div className="mt-4 grid gap-4 md:grid-cols-2 md:items-start">
+              {showSubtype && (
+                <div
+                  role="group"
+                  aria-label={orderType === "text" ? "Text length" : "Wedding style"}
+                  className="mt-3 grid w-full max-w-xs grid-cols-2 gap-2 max-md:mx-auto"
+                >
+                  {ORDER_SUBTYPES[orderType].map((sub) => (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      aria-pressed={categoryId === sub.id}
+                      onClick={() => handleSubtypeChange(sub.id)}
+                      className="h-11 rounded-full border border-zinc-200 bg-white text-xs font-semibold normal-case text-zinc-600 hover:border-pink-300 aria-pressed:border-[#dba6be] aria-pressed:bg-[#f7e4ec] aria-pressed:text-[#66555f]"
+                    >
+                      {toTitleCase(sub.label)}
+                    </button>
+                  ))}
+                </div>
+              )}
+          <div className={`mt-4 grid gap-4 md:grid-cols-2 md:items-start ${needsSubtypeSelection ? "opacity-40 pointer-events-none" : ""}`}>
             <div
               ref={previewWrapRef}
               className="hidden w-full md:order-2 md:flex md:h-[360px] md:items-center md:justify-center md:self-start"

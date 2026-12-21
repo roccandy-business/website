@@ -43,6 +43,7 @@ WooCommerce and WordPress are not in any active storefront, checkout, payment-fi
 - Pre-made products have separate active and stock states. Active products remain visible when out of stock, with purchasing disabled; checkout checks the current stock state again. Admins can change stock without editing product text. Restoring a previous product URL removes its direct reverse redirect before saving the new redirect.
 - The cart is browser-side state in `localStorage`.
 - The designer supports custom text, branded/logo, wedding, palette, packaging, labels, flavor, quantity, date, pickup/delivery, and pricing selections.
+- The floating price bar links directly to the two other candy types in equal, fixed-width slots. Customers select text length or wedding style in the Design section.
 - The public site enforces its configured product, weight, production-date, and packaging constraints. Admin large-order creation has separate rules.
 - The test promo code and promo input were removed on 2026-08-26. Checkout has no active discount-code mechanism.
 
