@@ -535,8 +535,8 @@ function DesignerForm({
   const hasPrePackagingPrice = hasBasePrice || selectedJacketExtrasPrice > 0;
   const designerLinks = (
     <nav aria-label="Switch candy designer" className="order-1 flex shrink-0 items-center">
-      <span className="hidden text-[11px] text-zinc-600 min-[380px]:inline md:mr-1 md:text-xs">Switch to</span>
-      <div className="grid grid-cols-2 divide-x divide-pink-100">
+      <span className="mr-2 hidden whitespace-nowrap text-[11px] text-zinc-600 @min-[216px]:inline md:mr-1 md:inline md:text-xs">Switch to</span>
+      <div className="grid grid-cols-2 gap-1.5 md:gap-0 md:divide-x md:divide-pink-100">
         {(["text", "weddings", "branded"] as const)
           .filter((type) => type !== orderType)
           .map((type) => (
@@ -558,7 +558,7 @@ function DesignerForm({
                 if (!saved && !window.confirm("This design could not be saved. Switch designers anyway?")) return;
                 window.location.assign(destination);
               }}
-              className="inline-flex aria-disabled:cursor-wait aria-disabled:opacity-50 h-10 w-[68px] items-center justify-center text-[12px] font-semibold capitalize text-[#ae355f] hover:underline focus-visible:outline-pink-600 md:w-[88px] md:text-sm"
+              className="relative inline-flex h-8 w-[68px] items-center justify-center rounded-full bg-[#fff1f5] text-[11px] font-semibold capitalize text-[#ae355f] hover:underline focus-visible:outline-pink-600 aria-disabled:cursor-wait aria-disabled:opacity-50 max-md:before:absolute max-md:before:-inset-y-1 min-[360px]:w-[74px] md:h-10 md:w-[88px] md:rounded-none md:bg-transparent md:text-sm"
             >
               {type}
             </a>
@@ -1643,7 +1643,7 @@ function DesignerForm({
                 </span>
               </nav>
 
-              <div className="order-1 flex min-h-7 items-center justify-between gap-1 md:hidden">
+              <div className="order-1 flex h-10 items-center gap-1 md:hidden">
                 <div className="order-2 flex shrink-0 items-center gap-1">
                   <div className="flex flex-col items-end">
                     {result || hasPrePackagingPrice ? (
@@ -1652,20 +1652,17 @@ function DesignerForm({
                       </span>
                     ) : null}
                     <p
-                      className="whitespace-nowrap text-lg font-semibold leading-none text-zinc-800"
+                      className="whitespace-nowrap text-base font-semibold leading-none text-zinc-800 min-[360px]:text-lg aria-busy:animate-pulse"
+                      aria-busy={loading}
                       style={{ fontFamily: "var(--font-heading), sans-serif" }}
                     >
                       {result ? formatMoney(result.total) : hasPrePackagingPrice ? formatMoney(prePackagingPrice) : "—"}
                     </p>
                   </div>
-                  {loading ? (
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-700">
-                      <span className="sr-only">Updating price</span>
-                    </span>
-                  ) : null}
+                  {loading && <span className="sr-only">Updating price</span>}
                 </div>
 
-                {designerLinks}
+                <div className="@container order-1 min-w-0 flex-1">{designerLinks}</div>
 
                 <button
                   type="button"
