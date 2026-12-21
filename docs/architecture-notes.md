@@ -175,7 +175,10 @@ The public quote designer does not expose or generate Studio v2 documents.
 The Studio interface is ported from the administrator's supplied HTML: a slim
 left tool rail, central canvas, and right-hand collapsible Whole design, Export,
 Jacket, Colours and Layers sections. Selected layer settings expand inside their
-row, rather than a separate inspector. The interface is isolated in a same-origin
+row. Dragging a grip or layer name changes stacking order, with the frontmost
+layer at the top. The arrow buttons use the same operation. Each completed
+move is one undo step. Studio preserves component order for both legacy and
+advanced jackets. The interface is isolated in a same-origin
 frame so its supplied styles and keyboard/pointer interactions cannot alter the
 admin shell or public site. `studioControls.js` contains its UI/pixel interaction
 controller, with the independent prototype candy renderer and export code removed.

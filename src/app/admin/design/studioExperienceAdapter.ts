@@ -419,7 +419,9 @@ export class StudioExperienceAdapter {
       p.transparent === (this.base.presentation?.transparent ?? false) &&
       p.hideCandy === (this.base.presentation?.hideCandy ?? false) &&
       p.designScale === (this.base.presentation?.designScale ?? 1) &&
-      !studioOrderChanged
+      !studioOrderChanged &&
+      !this.base.presentation?.studioLayerOrder &&
+      !this.base.presentation?.hiddenStudioComponents?.length
     )
       design.presentation = this.base.presentation;
     const comparable = { ...design, schemaVersion: this.base.schemaVersion };

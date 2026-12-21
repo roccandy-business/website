@@ -82,7 +82,14 @@ header.top{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:w
 .sub{font-size:11px;color:var(--muted);margin:10px 0 6px}
 
 .layers{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
-.layer{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:9px;padding:4px 6px;background:var(--panel)}
+.layer{display:grid;grid-template-columns:18px 24px minmax(0,1fr) auto;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:9px;padding:4px 6px;background:var(--panel)}
+.layer .grip,.layer .nm{cursor:grab;touch-action:none;user-select:none}
+.layer .grip{display:grid;place-items:center;height:28px;color:var(--muted)}
+.layer .grip:hover{color:var(--accent)}
+.layer.dragging{opacity:.5}
+.layers:has(.dragging),.layers:has(.dragging) *{cursor:grabbing}
+.layer.drop-before{box-shadow:0 -3px var(--accent)}
+.layer.drop-after{box-shadow:0 3px var(--accent)}
 .layer.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
 .layer .nm{border:0;background:none;text-align:left;padding:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .layer .ico{border:0;background:none;padding:2px;opacity:.85;border-radius:6px}
@@ -257,8 +264,8 @@ body.present .stage{margin:16px;background:var(--bg);border-color:transparent;al
 
     <section>
       <h2>Layers <button class="btn small" id="dupLayer">Duplicate</button></h2>
-      <div class="note" style="margin:0 0 8px">Click a layer to select it. Its settings open right underneath.</div>
-      <ul class="layers" id="layers"></ul>
+      <div class="note" style="margin:0 0 8px">Drag a grip or layer name to reorder. Top layers appear in front.</div>
+      <ul class="layers" id="layers" tabindex="-1"></ul>
     </section>
   <section><h2>Production &amp; proofs</h2><label for="productionNotes">Production notes (internal only)</label><textarea id="productionNotes" rows="3" style="width:100%"></textarea><div class="pair"><button class="btn small" id="proofPdf">Customer proof</button><button class="btn small" id="exportSvg">Export SVG</button><button class="btn small" id="exportPdf">Export PDF</button></div><details><summary>Production specification</summary><div id="productionSpec"></div></details></section></aside>
 </div>

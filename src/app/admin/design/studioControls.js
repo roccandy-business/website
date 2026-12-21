@@ -2112,7 +2112,103 @@ export function mountStudioControls(document, window, bridge) {
     down: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
     del: '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>',
   };
+  function moveLayer(layer, index) {
+    const from = state.layers.indexOf(layer);
+    if (from < 0 || from === index || index < 0 || index >= state.layers.length) return;
+    touch(Symbol("layer order"));
+    state.layers.splice(from, 1);
+    state.layers.splice(index, 0, layer);
+    refreshAll();
+  }
+
+  // Keep the list stable while dragging: rebuilding it would close inline editors
+  // and lose pointer capture. The panel displays the paint order in reverse.
+  const layerList = $("#layers");
+  const settingsPanel = layerList.closest(".side");
+  let layerDrag = null;
+  function updateDropTarget() {
+    const d = layerDrag;
+    d.target?.classList.remove("drop-before", "drop-after");
+    d.target = null;
+    const panel = settingsPanel.getBoundingClientRect();
+    if (d.y < panel.top || d.y > panel.bottom) return;
+    const bounds = layerList.getBoundingClientRect();
+    if (d.x < bounds.left || d.x > bounds.right ||
+        d.y < bounds.top - 6 || d.y > bounds.bottom + 6) return;
+    const rows = Array.from(layerList.children);
+    const target = rows.find((row) => d.y <= row.getBoundingClientRect().bottom + 2) || rows.at(-1);
+    if (!target || target === d.row) return;
+    d.target = target;
+    target.classList.add(rows.indexOf(target) < rows.indexOf(d.row) ? "drop-before" : "drop-after");
+  }
+  function scrollLayers() {
+    const d = layerDrag;
+    if (!d?.moving) return;
+    const box = settingsPanel.getBoundingClientRect();
+    if (d.x >= box.left && d.x <= box.right && d.y >= box.top && d.y <= box.bottom) {
+      const speed = d.y < box.top + 32 ? -8 : d.y > box.bottom - 32 ? 8 : 0;
+      if (speed) {
+        settingsPanel.scrollTop += speed;
+        updateDropTarget();
+      }
+    }
+    d.frame = window.requestAnimationFrame(scrollLayers);
+  }
+  function endLayerDrag(commit) {
+    const d = layerDrag;
+    if (!d) return;
+    layerDrag = null;
+    window.cancelAnimationFrame(d.frame);
+    d.row.classList.remove("dragging");
+    d.target?.classList.remove("drop-before", "drop-after");
+    if (layerList.hasPointerCapture(d.id)) layerList.releasePointerCapture(d.id);
+    if (!commit || !d.target || !layerList.contains(d.row)) return;
+    const visualIndex = Array.from(layerList.children).indexOf(d.target);
+    if (visualIndex >= 0) moveLayer(d.layer, state.layers.length - 1 - visualIndex);
+  }
+  layerList.addEventListener("pointerdown", (e) => {
+    const handle = e.target.closest(".grip, .nm");
+    if (!handle || e.button !== 0 || !e.isPrimary || layerDrag) return;
+    const row = handle.closest(".layer");
+    const index = Array.from(layerList.children).indexOf(row);
+    layerDrag = { id: e.pointerId, row, layer: state.layers[state.layers.length - 1 - index],
+      x: e.clientX, y: e.clientY };
+    handle.setPointerCapture(e.pointerId);
+  });
+  layerList.addEventListener("pointermove", (e) => {
+    const d = layerDrag;
+    if (!d || d.id !== e.pointerId) return;
+    if (!d.moving) {
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
+      d.moving = true;
+      layerList.focus({ preventScroll: true });
+      layerList.setPointerCapture(d.id);
+      d.row.classList.add("dragging");
+      d.frame = window.requestAnimationFrame(scrollLayers);
+    }
+    d.x = e.clientX;
+    d.y = e.clientY;
+    updateDropTarget();
+  });
+  layerList.addEventListener("pointerup", (e) => {
+    if (layerDrag?.id !== e.pointerId) return;
+    if (layerDrag.moving) {
+      layerDrag.x = e.clientX;
+      layerDrag.y = e.clientY;
+      updateDropTarget();
+    }
+    endLayerDrag(true);
+  });
+  layerList.addEventListener("pointercancel", (e) => {
+    if (layerDrag?.id === e.pointerId) endLayerDrag(false);
+  });
+  layerList.addEventListener("lostpointercapture", (e) => {
+    if (layerDrag?.id === e.pointerId && !layerList.hasPointerCapture(e.pointerId)) endLayerDrag(false);
+  });
+  addEventListener("blur", () => endLayerDrag(false));
+
   function buildLayers() {
+    endLayerDrag(false);
     const ul = $("#layers");
     ul.innerHTML = "";
     if (!state.layers.length) {
@@ -2129,6 +2225,11 @@ export function mountStudioControls(document, window, bridge) {
         li = document.createElement("li");
       li.className =
         "layer" + (l.id === state.sel ? " on" : "") + (l.visible ? "" : " hid");
+      const grip = document.createElement("span");
+      grip.className = "grip";
+      grip.title = "Drag to reorder";
+      grip.setAttribute("aria-hidden", "true");
+      grip.innerHTML = '<svg viewBox="0 0 16 24"><path stroke-width="3" d="M5 6h0m6 0h0M5 12h0m6 0h0M5 18h0m6 0h0"/></svg>';
       const eye = document.createElement("button");
       eye.className = "ico";
       eye.title = l.visible ? "Hide layer" : "Show layer";
@@ -2183,28 +2284,10 @@ export function mountStudioControls(document, window, bridge) {
         b.addEventListener("click", fn);
         acts.append(b);
       };
-      mk(ICON.up, "Bring forward", () => {
-        if (i < state.layers.length - 1) {
-          touch("mv" + Math.random());
-          [state.layers[i], state.layers[i + 1]] = [
-            state.layers[i + 1],
-            state.layers[i],
-          ];
-          refreshAll();
-        }
-      });
-      mk(ICON.down, "Send backward", () => {
-        if (i > 0) {
-          touch("mv" + Math.random());
-          [state.layers[i], state.layers[i - 1]] = [
-            state.layers[i - 1],
-            state.layers[i],
-          ];
-          refreshAll();
-        }
-      });
+      mk(ICON.up, "Bring forward", () => moveLayer(l, i + 1));
+      mk(ICON.down, "Send backward", () => moveLayer(l, i - 1));
       if (!isComponent) mk(ICON.del, "Delete layer", () => deleteLayer(l.id));
-      li.append(eye, nm, acts);
+      li.append(grip, eye, nm, acts);
       if (l.id === state.sel && !isComponent) {
         const pr = document.createElement("div");
         pr.className = "props";
@@ -2635,6 +2718,10 @@ export function mountStudioControls(document, window, bridge) {
   $("#exportSvg").addEventListener("click", () => bridge.proof("svg"));
   $("#exportPdf").addEventListener("click", () => bridge.proof("pdf"));
   document.addEventListener("keydown", (e) => {
+    if (layerDrag && e.key === "Escape") {
+      endLayerDrag(false);
+      return;
+    }
     const tag = (e.target.tagName || "").toLowerCase(),
       typing = tag === "input" || tag === "textarea" || tag === "select";
     if (!typing && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
@@ -2767,6 +2854,7 @@ export function mountStudioControls(document, window, bridge) {
     toast,
     element: $("#canonical"),
     destroy() {
+      endLayerDrag(false);
       window.clearInterval(interval);
       timers.forEach(clearTimeout);
     },

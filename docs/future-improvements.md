@@ -70,7 +70,7 @@ mandatory daily checklist or customer-approval gate.
    retain explicit discard and ensure autosave cannot send mail or create invoices.
 3. **Remaining precise canvas tools.** The supplied admin experience now has
    direct canvas tools, inline layer editing, resize/rotation handles, position
-   locking, opacity, duplication, whole-design scaling and keyboard nudging.
+   locking, opacity, duplication, drag-to-reorder, whole-design scaling and keyboard nudging.
    Multiple-layer selection/movement and alignment between layers remain optional.
 4. **Catalogue navigation.** Search is currently by design name only. Expose the
    source-order link already stored for imports, add order/customer lookup and
@@ -139,6 +139,10 @@ carrier-label integration, a customer self-service portal, and automated
 customer communications. Re-open any of these only with a new approved brief.
 
 ## Change log
+
+- 2026-12-21 — Added single-layer drag reordering in Studio and checked undo,
+  redo and saved stacking for legacy and advanced designs. Multi-layer movement
+  and alignment remain optional.
 
 - 2026-12-21 — Adopted one GA4 item per custom job, added ChatGPT Ads
   measurement and verified the checkout policy correction in a browser replay.

@@ -458,3 +458,64 @@ test("persists multiline spacing and creates a local font artwork copy", async (
   });
   expect(saved.layers[1].image).toMatch(/^candy-asset:/);
 });
+
+test("dragging layers changes stacking, supports undo and saves the panel order", async ({ page }) => {
+  const ui = studio(page);
+  const rows = ui.locator("#layers .layer");
+  const grips = rows.locator(".grip");
+  await ui.getByLabel("Layer text").fill("FRONT");
+  const scene = ui.locator("#canonical [data-studio-scene]").first();
+  await expect(scene).toContainText("FRONT");
+  await expect(rows.last().locator(".nm")).toHaveText("Jacket");
+  await grips.first().dragTo(grips.last());
+  await expect(rows.last().getByLabel("Layer text")).toHaveValue("FRONT");
+  await expect.poll(() => scene.evaluate((el) =>
+    Boolean(el.querySelector("text")!.compareDocumentPosition(el.querySelector("[data-jacket-ring]")!) & Node.DOCUMENT_POSITION_FOLLOWING),
+  )).toBe(true);
+  await ui.locator("#undo").click();
+  await expect(rows.first().getByLabel("Layer text")).toHaveValue("FRONT");
+  await ui.locator("#redo").click();
+  await expect(rows.last().getByLabel("Layer text")).toHaveValue("FRONT");
+  await rows.first().locator(".nm").dragTo(grips.nth(1));
+  await expect(rows.first().locator(".nm")).toHaveText("Jacket");
+  const saved = await apply(page);
+  expect(saved.presentation.studioLayerOrder).toEqual([
+    saved.layers[0].id, "__inner_circle__", "__jacket__",
+  ]);
+});
+
+test("legacy layers keep their stacking after applying, reopening and restoring the default", async ({ page }) => {
+  await ready(page, "/?embedded&legacy");
+  const ui = studio(page);
+  const grips = ui.locator("#layers .grip");
+  await ui.getByLabel("Layer text").fill("NAME");
+  await grips.first().dragTo(grips.last());
+  const scene = ui.locator("#canonical [data-studio-scene]").first();
+  await expect(scene.locator(":scope > g:first-child")).toContainText("NAME");
+  await apply(page);
+  await page.getByRole("button", { name: "Reopen Studio" }).click();
+  await expect(ui.locator(".layer").last().getByLabel("Layer text")).toHaveValue("NAME");
+  await grips.last().dragTo(grips.first());
+  await expect(ui.locator(".layer").last().locator(".nm")).toHaveText("Jacket");
+  await ui.locator("#useOrder").click();
+  await expect(page.getByRole("button", { name: "Reopen Studio" })).toBeVisible();
+  await page.getByRole("button", { name: "Reopen Studio" }).click();
+  await expect(ui.locator(".layer").last().locator(".nm")).toHaveText("Jacket");
+});
+
+test("cancelling a panel drag leaves the selected text and order alone", async ({ page }) => {
+  const ui = studio(page);
+  const rows = ui.locator("#layers .layer");
+  await rows.last().scrollIntoViewIfNeeded();
+  const start = (await rows.last().locator(".grip").boundingBox())!;
+  const end = (await rows.nth(1).locator(".grip").boundingBox())!;
+  await page.mouse.move(start.x + 6, start.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(end.x + 6, end.y + 10, { steps: 5 });
+  await expect(rows.nth(1)).toHaveClass(/drop-before/);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(ui.locator(".dragging, .drop-before, .drop-after")).toHaveCount(0);
+  await expect(rows.last().locator(".nm")).toHaveText("Jacket");
+  await expect(rows.first().getByLabel("Layer text")).toBeVisible();
+});
