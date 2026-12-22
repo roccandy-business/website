@@ -77,6 +77,7 @@ export default async function CheckoutPage() {
           </section>
 
           <CheckoutClient
+            checkoutEventId={process.env.OPENAI_ADS_CONVERSIONS_API_KEY?.trim() ? crypto.randomUUID() : undefined}
             suggestions={suggestions}
             palette={palette}
             quoteBlocks={quoteBlocks}

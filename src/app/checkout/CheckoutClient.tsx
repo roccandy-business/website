@@ -89,6 +89,7 @@ function PremadeSuggestionCard({
 }
 
 type Props = {
+  checkoutEventId?: string;
   suggestions: PremadeSuggestion[];
   palette: ColorPaletteRow[];
   quoteBlocks: QuoteBlock[];
@@ -1376,6 +1377,7 @@ function CheckoutDatePicker({
 }
 
 export function CheckoutClient({
+  checkoutEventId,
   suggestions,
   palette,
   quoteBlocks,
@@ -1650,8 +1652,8 @@ export function CheckoutClient({
       currency: "AUD",
       value: cartPricing.total,
       items: analyticsItems,
-    });
-  }, [analyticsItems, cartPricing.total, items, paymentSuccess]);
+    }, checkoutEventId);
+  }, [analyticsItems, cartPricing.total, checkoutEventId, items, paymentSuccess]);
 
   const addressDisabled = pickup;
   const addressInputClass = `mt-1 w-full rounded border border-zinc-200 px-3 py-2 text-sm ${

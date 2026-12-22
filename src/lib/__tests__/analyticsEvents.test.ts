@@ -214,3 +214,33 @@ it("uses minor units for OpenAI, excludes personalisation, skips admin and dedup
     vi.unstubAllGlobals();
   }
 });
+
+it("uses one checkout pixel call and shares only its ID with the backend", async () => {
+  const browser = Object.assign(stubWindow(), {
+    location: { pathname: "/checkout" },
+    oaiq: vi.fn(),
+  });
+  const post = vi.fn().mockRejectedValue(new Error("offline"));
+  vi.stubGlobal("fetch", post);
+  try {
+    const { trackBeginCheckout } = await import("@/lib/analyticsEvents");
+    const cart = { items: [{ item_id: "branded", item_name: "Private text" }] };
+    const id = crypto.randomUUID();
+    trackBeginCheckout(cart, id);
+    expect(browser.oaiq).toHaveBeenCalledOnce();
+    expect(browser.oaiq).toHaveBeenCalledWith("measure", "checkout_started",
+      expect.objectContaining({ type: "contents" }), { event_id: id });
+    expect(post).toHaveBeenCalledWith("/api/checkout/started", {
+      method: "POST", headers: { "X-Checkout-Event-Id": id },
+      keepalive: true, credentials: "omit", referrerPolicy: "origin",
+    });
+    trackBeginCheckout(cart);
+    expect(browser.oaiq).toHaveBeenCalledTimes(2);
+    browser.location.pathname = "/admin/orders";
+    trackBeginCheckout(cart, id);
+    expect(post).toHaveBeenCalledOnce();
+    expect(browser.oaiq).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

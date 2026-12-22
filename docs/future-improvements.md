@@ -2,7 +2,7 @@
 
 Status: deferred improvements and external verification only
 
-Last reviewed against the repository: 2026-12-21
+Last reviewed against the repository: 2026-12-22
 
 The website and its current admin workspace are implemented. This is the single
 place for work that is deliberately deferred, optional, or dependent on an
@@ -28,7 +28,9 @@ to build every item.
 The business/marketing administrator owns the live checks. After release,
 compare a custom order with multiple packs against GA4 item revenue and the
 pack_count parameter. Check ChatGPT Ads Manager for page views, designer
-visits, cart additions, checkout starts, purchases and leads. Check the
+visits, cart additions, checkout starts, purchases and leads. The administrator still needs to configure the Conversions
+API key in Vercel, redeploy and confirm that Ads Manager counts a checkout
+start reported by both the browser and server only once. Check the
 Merchant Center Store Quality wallet count after its 30-day validation window.
 The development maintainer confirmed that the revised checkout policy enabled
 Google Pay in a browser replay. Apple Pay and provider dashboards still need
@@ -139,6 +141,10 @@ carrier-label integration, a customer self-service portal, and automated
 customer communications. Re-open any of these only with a new approved brief.
 
 ## Change log
+
+- 2026-12-22 — Added optional server reporting for checkout starts with the
+  same event ID as the pixel. Local tests covered both paths with mocked
+  delivery. Live verification awaits the Conversions API key.
 
 - 2026-12-21 — Extended Studio layer reordering to the editable text field.
   Horizontal drags still select text.

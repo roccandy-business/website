@@ -1,3 +1,5 @@
+export const ADS_PIXEL_ID = "6FiJjVq8nSCUgSeNbXzGkA";
+
 type Pixel = ((...args: unknown[]) => void) & { q?: IArguments[] };
 declare global {
   interface Window {
@@ -26,7 +28,7 @@ export function measureAdEvent(
       queue.q = [];
       window.oaiq = queue;
       queue("init", {
-        pixelId: "6FiJjVq8nSCUgSeNbXzGkA",
+        pixelId: ADS_PIXEL_ID,
         debug: process.env.NODE_ENV === "development",
       });
       const script = document.createElement("script");

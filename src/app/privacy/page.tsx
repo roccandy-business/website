@@ -83,7 +83,7 @@ export default async function PrivacyPage() {
           </section>
           <section className="space-y-2 text-sm leading-relaxed">
             <h2 className="font-semibold">Advertising measurement</h2>
-            <p>We use the OpenAI advertising pixel to measure visits, product views, cart activity, checkouts, purchases and enquiries from ChatGPT ads. Purchase events include an order reference, currency and value. We do not include your custom candy text, artwork or contact details in these event fields.</p>
+            <p>We use the OpenAI advertising pixel to measure visits, product views, cart activity, checkouts, purchases and enquiries from ChatGPT ads. We may also report checkout starts to OpenAI from our server using a random event ID, timestamp and the checkout page address. The pixel uses the same ID to prevent double counting. Purchase events include an order reference, currency and value. We do not include your custom candy text, artwork or contact details in these event fields.</p>
           </section>
           {faqSection ? <PageFaqSection heading={faqSection.heading} items={faqSection.items} /> : null}
         </div>

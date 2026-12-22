@@ -57,7 +57,7 @@ function normalizeEcommercePayload(payload: EcommercePayload) {
   });
 }
 
-function dispatchEvent(name: string, payload: EcommercePayload) {
+function dispatchEvent(name: string, payload: EcommercePayload, eventId?: string) {
   if (typeof window === "undefined") return;
   const normalized = normalizeEcommercePayload(payload);
   const event = new Map([
@@ -83,7 +83,7 @@ function dispatchEvent(name: string, payload: EcommercePayload) {
           quantity: item.quantity ?? 1,
         })),
       },
-      payload.transaction_id,
+      eventId ?? payload.transaction_id,
     );
   window.dataLayer = Array.isArray(window.dataLayer) ? window.dataLayer : [];
   window.dataLayer.push({ ecommerce: null });
@@ -150,8 +150,18 @@ export function trackBeginCheckout(payload: {
   currency?: string;
   value?: number;
   items: AnalyticsItem[];
-}) {
-  dispatchEvent("begin_checkout", payload);
+}, eventId?: string) {
+  dispatchEvent("begin_checkout", payload, eventId);
+  if (!eventId || typeof window === "undefined" || window.location?.pathname !== "/checkout") return;
+  void fetch("/api/checkout/started", {
+    method: "POST",
+    headers: { "X-Checkout-Event-Id": eventId },
+    keepalive: true,
+    credentials: "omit",
+    referrerPolicy: "origin",
+  }).catch(() => {
+    // Checkout must still work when tracking is blocked.
+  });
 }
 
 export function trackEnquiryFormStart(payload: {

@@ -377,6 +377,7 @@ Never put secret values in documentation or commit `.env.local`.
 - Implemented events include `view_item`, `add_to_cart`, `begin_checkout`, `purchase`, enquiry-start, and lead-generation events.
 - GA4 records a custom line as one job with its full price and a separate pack_count. Premade products use unit price and quantity.
 - Public pages initialise the ChatGPT Ads measurement pixel. Events use product IDs, AUD cents and purchase event IDs. The pixel integration excludes admin paths and omits personalisation and contact fields from event data.
+- When the server has an OpenAI Ads Conversions API key, the checkout page generates a random ID. On a non-empty checkout start, the browser uses that ID for both the pixel and a same-origin POST to `/api/checkout/started`. The server reports `checkout_started` with the same ID for deduplication, a timestamp and the canonical checkout URL. It sends no cart or contact details. Checkout proceeds independently of reporting.
 - Vercel Analytics and Speed Insights are also mounted.
 - The app generates metadata, canonical URLs, robots rules, a sitemap, structured data, and `llms.txt`.
 - Search Console, Merchant Center, Ads, GA4, GTM publishing, and provider dashboards are external state. Code can confirm instrumentation exists but not that those consoles are correctly linked or receiving data.

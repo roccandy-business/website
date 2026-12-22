@@ -32,6 +32,13 @@ Google Pay and Apple Pay on supported devices in guest checkout. Use Ads
 Manager test events and GA4 DebugView for tracking checks. Pixel debug logging
 is enabled only in development.
 
+To enable server reporting for checkout starts, generate the Conversions API
+key for the configured pixel in ChatGPT Ads Manager. Store it as the server-only
+`OPENAI_ADS_CONVERSIONS_API_KEY` in Vercel Production and redeploy. Without
+the key, the browser pixel continues on its own. Outside `VERCEL_ENV=production`,
+the server uses `validate_only`. Confirm in Ads Manager that one checkout with
+a non-empty cart counts once across both sources. No purchase is needed.
+
 ## Current Production Baseline
 
 Verified without mutating production on 2026-08-26:
