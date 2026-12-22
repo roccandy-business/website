@@ -585,7 +585,7 @@ async function buildCustomHtmlSections(
         <div><strong>Packaging:</strong> ${escapeHtml(detail.packaging)}</div>
         <div><strong>Custom label type:</strong> ${escapeHtml(detail.labels)}</div>
         <div><strong>Ingredient labels:</strong> ${escapeHtml(detail.ingredientLabels)}</div>
-        ${labelPreview.src ? `<div style="margin-top:4px;"><img src="${escapeHtml(labelPreview.src)}" alt="Uploaded label" width="${options.labelWidth}" style="display:block;width:${options.labelWidth}px;max-width:${options.labelWidth}px;height:auto;max-height:${options.labelWidth}px;object-fit:contain;border-radius:5px;border:1px solid #e4e4e7;" /></div>` : ""}
+        ${labelPreview.src ? `<div style="margin-top:4px;"><strong>Label artwork</strong><br /><img src="${escapeHtml(labelPreview.src)}" alt="Uploaded label" width="${options.labelWidth}" style="display:block;width:${options.labelWidth}px;max-width:${options.labelWidth}px;height:auto;max-height:${options.labelWidth}px;object-fit:contain;border-radius:5px;border:1px solid #e4e4e7;" /></div>` : ""}
       `;
 
       return options.stacked ? `

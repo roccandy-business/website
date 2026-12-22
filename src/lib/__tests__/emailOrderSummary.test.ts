@@ -257,6 +257,8 @@ describe("sendCustomerOrderSummaryEmail", () => {
     const message = sendMail.mock.calls[0]?.[0];
     const html = String(message?.html);
     expect(html.indexOf("Candy design")).toBeLessThan(html.indexOf('src="cid:candy-design-0@roccandy"'));
+    expect(html.match(/src="cid:candy-design-/g)).toHaveLength(1);
+    expect(html).toMatch(/Label artwork<\/strong>.*src="cid:label-design-0@roccandy"/);
     expect(html).toContain('width="72"');
     expect(html).toContain("max-width:72px");
     expect(html).toContain("background:#ffffff");

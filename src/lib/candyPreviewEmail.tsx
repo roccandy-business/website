@@ -1,36 +1,15 @@
-import { createElement } from "react";
-import { renderToReadableStream } from "react-dom/server.edge";
+import { designFromOrder, newDesignLayer } from "./candyDesign";
+import { candyDesignSvg } from "./candyDesignExport";
 import { safePreviewLogoSource } from "./previewImage";
 import sharp from "sharp";
-import { CandyPreview } from "@/app/quote/CandyPreview";
 
 type LegacyCandyPreviewOrder = Record<string, unknown>;
 
 const value = (input: unknown, fallback = "") =>
   typeof input === "string" && input.trim() ? input.trim() : fallback;
 
-function weddingNames(value: string) {
-  const parts = value.split(/\s*(?:♥|❤️|❤|\+)\s*/u).map((part) => part.trim());
-  return { lineOne: parts[0] ?? "", lineTwo: parts[1] ?? "" };
-}
-
-function mergeCandyPreviewSvg(markup: string) {
-  const svgs = markup.match(/<svg\b[^>]*>[\s\S]*?<\/svg>/g) ?? [];
-  const [base, ...overlays] = svgs;
-  if (!base) throw new Error("Candy preview did not render an SVG.");
-
-  return overlays.reduce((combined, overlay) => {
-    const content = overlay
-      .replace(/^<svg\b[^>]*>/, "")
-      .replace(/<\/svg>$/, "");
-    return combined.replace(/<\/svg>$/, `${content}</svg>`);
-  }, base);
-}
-
-/**
- * Renders the same faceted legacy CandyPreview used by the site into a
- * mail-safe PNG. Studio artwork has its own exact snapshot renderer.
- */
+// Resends run in a Next server action. Use the server renderer and bundled
+// glyph outlines, never a client component or browser-only SVG text paths.
 export async function legacyCandyPreviewPng(order: LegacyCandyPreviewOrder) {
   const categoryId = value(order.category_id).toLowerCase();
   const designType = value(order.design_type).toLowerCase();
@@ -79,57 +58,30 @@ export async function legacyCandyPreviewPng(order: LegacyCandyPreviewOrder) {
 
   const jacket =
     `${value(order.jacket_type)} ${value(order.jacket)}`.toLowerCase();
-  const mode = jacket.includes("rainbow")
-    ? "rainbow"
-    : jacket.includes("two_colour")
-      ? "two_colour"
-      : jacket.includes("pinstripe")
-        ? "pinstripe"
-        : "";
+  const wedding = [categoryId, designType].find((id) => id.startsWith("weddings"));
   const sourceText = value(order.design_text, value(order.title));
-  const isWedding =
-    categoryId.startsWith("weddings") || designType.startsWith("weddings");
-  const { lineOne, lineTwo } = isWedding
-    ? weddingNames(sourceText)
-    : { lineOne: "", lineTwo: "" };
-  const isInitials =
-    categoryId === "weddings-initials" || designType === "weddings-initials";
-  const customTextVariant =
-    categoryId === "custom-1-6"
-      ? "short"
-      : categoryId === "custom-7-14"
-        ? "long"
-        : undefined;
-
-  const stream = await renderToReadableStream(
-    createElement(CandyPreview, {
-      mode,
-      logoUrl,
-      showPinstripe: jacket.includes("pinstripe"),
-      colorOne: value(order.jacket_color_one, "#b7b7b7"),
-      colorTwo: value(
-        order.jacket_color_two,
-        value(order.jacket_color_one, "#b7b7b7"),
-      ),
-      fillColor: value(order.candy_fill_color, "#ffffff"),
-      pinstripeColor: value(order.pinstripe_color, "#ffffff"),
-      textColor: value(order.text_color, "#b7b7b7"),
-      heartColor: value(order.heart_color, value(order.text_color, "#b7b7b7")),
-      designText: isWedding ? undefined : sourceText,
-      lineOne,
-      lineTwo,
-      showHeart: isWedding,
-      isInitials,
-      customTextVariant,
-      dimensions: { width: 709, height: 520 },
-    }),
-  );
-  const markup = (await new Response(stream).text()).replace(
+  const colour = value(order.jacket_color_one, "#b7b7b7");
+  const textColour = value(order.text_color, "#b7b7b7");
+  const design = designFromOrder({
+    category_id: wedding || categoryId || designType,
+    design_text: wedding ? sourceText.replace(/\+/g, "♥") : sourceText,
+    jacket,
+    jacket_color_one: colour,
+    jacket_color_two: value(order.jacket_color_two, colour),
+    candy_fill_color: order.candy_fill_color,
+    pinstripe_color: order.pinstripe_color,
+    text_color: textColour,
+    heart_color: value(order.heart_color, textColour),
+  });
+  if (logoUrl) {
+    design.layers = [{ ...newDesignLayer("image", "artwork"), image: logoUrl }];
+  }
+  const svg = await candyDesignSvg(design, { view: "three-dimensional" });
+  const markup = svg.replace(
     /<image href=/g,
     '<image xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href=',
   );
-
-  return sharp(Buffer.from(mergeCandyPreviewSvg(markup)))
+  return sharp(Buffer.from(markup))
     .resize(1418, 1040)
     .flatten({ background: "#ffffff" })
     .png()

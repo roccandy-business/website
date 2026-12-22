@@ -241,6 +241,30 @@ describe("Studio → unsent draft → combined order → remake → resent confi
       invoiceCreatedAt: new Date().toISOString(),
     });
   });
+  it("keeps the saved required date when the email fails and lets staff retry", async () => {
+    const id = randomUUID();
+    const orders = state.tables.get("orders")!;
+    orders.set(id, {
+      id, category_id: "custom-7-14", packaging_option_id: "bulk", quantity: 1,
+      design_text: "SWEET DAY", customer_email: "staff@example.test", total_weight_kg: 1,
+      total_price: 101, due_date: "2027-02-13", paid_at: "2026-12-21", payment_provider: "square",
+    });
+    const form = new FormData();
+    form.set("id", id);
+    form.set("submit_intent", "save_and_resend_confirmation");
+    form.set("due_date", "2027-02-02");
+    form.set("toast_error", "Failed to update order.");
+    state.sent.mockRejectedValueOnce(new Error("SMTP unavailable"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(upsertOrderInline(form)).resolves.toMatchObject({
+      ok: true, tone: "error", message: "Order saved. Customer email could not be sent.",
+    });
+    log.mockRestore();
+    expect(orders.get(id)?.due_date).toBe("2027-02-02");
+    await expect(upsertOrderInline(form)).resolves.toMatchObject({ ok: true, tone: "success" });
+    expect(state.sent.mock.calls.at(-1)![1].requestedDate).toBe("2027-02-02");
+  });
+
   it("bills only the increase once and confirms the full total only after verified payment", async () => {
     const id = randomUUID();
     const row = {

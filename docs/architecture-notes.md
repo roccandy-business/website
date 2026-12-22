@@ -93,7 +93,10 @@ Detailed implementation history and migration notes are in `docs/admin-large-ord
 ### Order updates and website balances
 
 The order editor separates internal saves, artwork mail, confirmation mail and
-updated invoices. Customer confirmations use the faceted 3D design. Legacy
+updated invoices. If mail preparation or delivery fails after a successful save,
+the editor reports the saved order and email failure separately. Resends without
+a browser capture use the server-side 3D renderer with outlined lettering.
+Each custom item has one preview. Label artwork is captioned separately. Legacy
 branded resends embed raster uploads or Supabase storage logos in the same
 renderer. An unreadable logo leaves the preview out. Label quantities remain
 visible when the type is unknown. Hosted and direct-deposit invoices include

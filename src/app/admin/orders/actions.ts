@@ -1244,41 +1244,50 @@ async function upsertOrderImplementation(formData: FormData, claim: DraftPublica
       if (shouldResendCustomerConfirmation || sendPdfOnly || submitIntent === "save_and_artwork") {
         const customerEmail = basePayload.customer_email?.trim();
         if (!customerEmail) {
-          throw new Error("A customer email address is required to resend the order confirmation.");
-        }
-        const updatedOrder = {
-          ...(existing as OrderRow),
-          ...basePayload,
-          id,
-          customer_email: customerEmail,
-        } as OrderRow;
-        if (sendPdfOnly) {
-          try {
-            await resendDirectDepositPdfInvoice({
-              order: updatedOrder,
-              client,
-              invoiceDueDays: invoiceDueDaysFromSettings(settings),
-            });
-            customerPdfInvoiceResent = true;
-            inlineMessage = "Order saved and updated PDF invoice sent.";
-          } catch (pdfError) {
-            inlineTone = "error";
-            inlineMessage = `Order saved, but the updated PDF invoice could not be sent: ${
-              pdfError instanceof Error ? pdfError.message : "Unknown error"
-            }`;
+          inlineTone = "error";
+          inlineMessage = "Order saved. Add a customer email address before resending.";
+        } else {
+          const updatedOrder = {
+            ...(existing as OrderRow),
+            ...basePayload,
+            id,
+            customer_email: customerEmail,
+          } as OrderRow;
+          if (sendPdfOnly) {
+            try {
+              await resendDirectDepositPdfInvoice({
+                order: updatedOrder,
+                client,
+                invoiceDueDays: invoiceDueDaysFromSettings(settings),
+              });
+              customerPdfInvoiceResent = true;
+              inlineMessage = "Order saved and updated PDF invoice sent.";
+            } catch (pdfError) {
+              inlineTone = "error";
+              inlineMessage = `Order saved, but the updated PDF invoice could not be sent: ${
+                pdfError instanceof Error ? pdfError.message : "Unknown error"
+              }`;
+            }
           }
-        }
-        if (!sendPdfOnly) {
-          const artworkOnly = submitIntent === "save_and_artwork";
-          const emailResult = await sendCustomerOrderEmail(updatedOrder, artworkOnly ? sendArtworkEmail :
-            orderSource(existing as OrderRow).key === "website" ? sendCustomerOrderSummaryEmail : sendCustomerOrderConfirmationEmail);
-          if (!emailResult || "skipped" in emailResult) {
-            inlineTone = "error";
-            inlineMessage = "Order saved. Customer email could not be sent.";
-          } else {
-            customerConfirmationResent = !artworkOnly;
-            if (!artworkOnly && existing?.balance_confirmation_pending) await client.from("orders").update({balance_confirmation_pending:false}).eq("id",id);
-            inlineMessage = artworkOnly ? "Order saved and artwork sent." : "Order saved and confirmation resent.";
+          if (!sendPdfOnly) {
+            const artworkOnly = submitIntent === "save_and_artwork";
+            const emailResult = await sendCustomerOrderEmail(
+              updatedOrder,
+              artworkOnly ? sendArtworkEmail : orderSource(existing as OrderRow).key === "website"
+                ? sendCustomerOrderSummaryEmail
+                : sendCustomerOrderConfirmationEmail,
+            ).catch((error) => {
+              console.error("Customer email failed after order save", id, error);
+              return null;
+            });
+            if (!emailResult || "skipped" in emailResult) {
+              inlineTone = "error";
+              inlineMessage = "Order saved. Customer email could not be sent.";
+            } else {
+              customerConfirmationResent = !artworkOnly;
+              if (!artworkOnly && existing?.balance_confirmation_pending) await client.from("orders").update({balance_confirmation_pending:false}).eq("id",id);
+              inlineMessage = artworkOnly ? "Order saved and artwork sent." : "Order saved and confirmation resent.";
+            }
           }
         }
       }
