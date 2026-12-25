@@ -163,7 +163,7 @@ export default function SiteFooter() {
             ))}
           </div>
 
-          <p className="mt-2 text-center normal-case text-[13px] text-[#5f5f5f]">© roccandy.com.au</p>
+          <p className="mt-2 text-center normal-case text-[13px] text-[#FF6F95]">© roccandy.com.au</p>
         </div>
       </div>
     </footer>
