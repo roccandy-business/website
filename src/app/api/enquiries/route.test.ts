@@ -206,8 +206,10 @@ describe("enquiry verification", () => {
   });
 
   it("requires a token even for JSON", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
     expect((await POST(makeRequest(fields, "192.0.2.2"))).status).toBe(403);
     expect(verify).not.toHaveBeenCalled();
+    expect(info.mock.calls).toEqual([[JSON.stringify({ event: "website_enquiry", outcome: "invalid" })]]);
     expect(sendWebsiteEnquiryEmails).not.toHaveBeenCalled();
   });
 
@@ -237,5 +239,45 @@ describe("enquiry verification", () => {
       secret: "fixture-secret", response: "fixture-token",
     });
     expect(sendWebsiteEnquiryEmails).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("enquiry limits", () => {
+  const fields = { name: "Fixture", email: "person@example.test", message: "Please quote on candy." };
+
+  it("limits the actual JSON body without relying on a length header", async () => {
+    const request = makeRequest({ ...fields, message: "x".repeat(4_250_001) }, "192.0.2.11");
+    expect(request.headers.has("content-length")).toBe(false);
+    expect((await POST(request)).status).toBe(413);
+    expect(sendWebsiteEnquiryEmails).not.toHaveBeenCalled();
+  });
+
+  it("limits actual multipart bytes before attachment processing", async () => {
+    const request = makeMultipartRequest(fields, [
+      new File([new Uint8Array(4_250_001)], "large.png"),
+    ], "192.0.2.12");
+    expect((await POST(request)).status).toBe(413);
+    expect(sendWebsiteEnquiryEmails).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [4, 20],
+    [2, 2_000_001],
+  ])("rejects %i files of %i bytes", async (count, size) => {
+    const files = Array.from({ length: count }, () => new File(["%PDF-", new Uint8Array(size - 5)], "logo.pdf"));
+    expect((await POST(makeMultipartRequest(fields, files, "192.0.2.13"))).status).toBe(400);
+    expect(sendWebsiteEnquiryEmails).not.toHaveBeenCalled();
+  });
+
+  it("keeps the rate limit and retry header without logging request details", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    for (let i = 0; i < 5; i++) {
+      expect((await POST(makeRequest({ ...fields, website: "fixture" }, "192.0.2.14"))).status).toBe(200);
+    }
+    const res = await POST(makeRequest(fields, "192.0.2.14"));
+    expect(res.status).toBe(429);
+    expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(info).toHaveBeenLastCalledWith(JSON.stringify({ event: "website_enquiry", outcome: "rate_limited" }));
+    expect(sendWebsiteEnquiryEmails).not.toHaveBeenCalled();
   });
 });

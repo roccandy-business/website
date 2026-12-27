@@ -1,3 +1,4 @@
+import { recordEnquiry } from "@/lib/enquirySafety";
 import { verifyEnquiry } from "@/lib/enquiryVerification";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
@@ -85,7 +86,7 @@ async function parseAttachments(values: FormDataEntryValue[]) {
   for (const file of files) {
     const filename = safeFilename(file.name);
     const extension = filename.split(".").pop()?.toLowerCase() ?? "";
-    const allowedType = ATTACHMENT_TYPES[extension];
+    const allowedType = Object.hasOwn(ATTACHMENT_TYPES, extension) ? ATTACHMENT_TYPES[extension] : undefined;
     if (!allowedType) {
       return {
         ok: false as const,
@@ -103,16 +104,32 @@ async function parseAttachments(values: FormDataEntryValue[]) {
   return { ok: true as const, attachments };
 }
 
+class RequestTooLarge extends Error {}
+
+// Bound actual bytes before decoding JSON or multipart data, including streamed bodies.
+function boundedBody(request: Request) {
+  let size = 0;
+  const stream = request.body?.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      size += chunk.byteLength;
+      if (size > MAX_REQUEST_BYTES) throw new RequestTooLarge();
+      controller.enqueue(chunk);
+    },
+  }));
+  return new Response(stream, { headers: { "Content-Type": request.headers.get("content-type") ?? "" } });
+}
+
 async function parseRequest(request: Request) {
+  const payload = boundedBody(request);
   const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
   if (!contentType.startsWith("multipart/form-data")) {
     return {
-      body: (await request.json()) as EnquiryRequestBody,
+      body: (await payload.json()) as EnquiryRequestBody,
       attachments: [] as EnquiryAttachment[],
     };
   }
 
-  const formData = await request.formData();
+  const formData = await payload.formData();
   const body: EnquiryRequestBody = {};
   for (const field of [
     "name",
@@ -163,12 +180,14 @@ export async function POST(request: Request) {
 
   const contentLength = Number(request.headers.get("content-length") ?? 0);
   if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
+    recordEnquiry("too_large");
     return NextResponse.json({ error: "This enquiry is too large to submit." }, { status: 413 });
   }
 
   const ip = getClientIp(request);
   const limit = rateLimit(`enquiries:${ip}`, { windowMs: 10 * 60 * 1_000, max: 5 });
   if (!limit.ok) {
+    recordEnquiry("rate_limited");
     return NextResponse.json(
       { error: "Too many enquiries have been submitted. Please wait a few minutes or call us." },
       { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
@@ -180,7 +199,12 @@ export async function POST(request: Request) {
   try {
     ({ body, attachments } = await parseRequest(request));
   } catch (error) {
+    if (error instanceof RequestTooLarge) {
+      recordEnquiry("too_large");
+      return NextResponse.json({ error: "This enquiry is too large to submit." }, { status: 413 });
+    }
     if (error instanceof AttachmentValidationError) {
+      recordEnquiry("attachment_rejected");
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     return NextResponse.json({ error: "Please check the form and try again." }, { status: 400 });
@@ -195,11 +219,13 @@ export async function POST(request: Request) {
   }
 
   if (parsed.isSpam || !parsed.enquiry) {
+    recordEnquiry("filtered");
     return NextResponse.json({ ok: true, reference: "RCQ-RECEIVED" });
   }
 
   const verification = await verifyEnquiry(body["cf-turnstile-response"]);
   if (verification !== "ok") {
+    recordEnquiry(verification);
     return NextResponse.json(
       { error: "We couldn't verify your enquiry. Please retry the security check or call 0414 519 211." },
       { status: verification === "invalid" ? 403 : 503 },
@@ -214,8 +240,8 @@ export async function POST(request: Request) {
       enquiry: parsed.enquiry,
       attachments,
     });
-  } catch (error) {
-    console.error("Website enquiry email failed:", error);
+  } catch {
+    recordEnquiry("staff_failed");
     return NextResponse.json(
       {
         error:

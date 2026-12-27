@@ -400,3 +400,13 @@ The server checks the single-use token with Siteverify before either email,
 requiring the enquiry action and the apex or www hostname. It sends the token
 and server key to Siteverify. Errors stop mail and prompt a retry. Shared edge
 limits require separate hosting configuration. See the launch guide.
+
+The enquiry route counts actual request bytes before parsing JSON or multipart
+data. The 4,250,000-byte request limit is separate from the three-file, 4 MB
+attachment allowance. File signatures do not establish malware safety.
+
+Verified enquiries with both a web link and selected incentive phrases reach
+staff with a [Review] subject prefix and matching message URLs withheld. This
+is a narrow heuristic. Ordinary artwork links and attachments still reach staff.
+The receipt remains reference-only. Structured website_enquiry events contain
+an outcome code only. Provider request metadata is managed separately.

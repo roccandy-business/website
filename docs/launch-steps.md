@@ -299,3 +299,16 @@ For shared throttling use a separate Vercel firewall rule limited to POST reques
 to /api/enquiries. Start with logging, review traffic and metering before enforcement,
 and verify checkout and quote traffic are excluded. Review aggregate outcomes
 without retaining message content or verification tokens.
+
+For enquiry monitoring, filter production runtime logs by website_enquiry.
+Count staff_sent and staff_review together for accepted staff notifications.
+Review the latter in the enquiries inbox and check legitimate artwork still
+arrives. A withheld URL is absent from the staff message. Confirm the sender
+independently if an artwork link is needed. Treat files as untrusted.
+
+Compare receipt_sent, receipt_failed and staff_failed separately. A sent event
+means SMTP submission succeeded. Use provider records to verify actual delivery.
+Investigate unavailable events promptly against widget configuration and
+provider health. The invalid, filtered, attachment_rejected, too_large and
+rate_limited events help distinguish rejection reasons. These logs do not
+configure a firewall rule or send alerts.

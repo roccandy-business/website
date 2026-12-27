@@ -1,3 +1,4 @@
+import { recordEnquiry, staffMessage } from "@/lib/enquirySafety";
 import nodemailer from "nodemailer";
 import sharp from "sharp";
 import { readFile } from "node:fs/promises";
@@ -939,7 +940,7 @@ function enquiryDetailsLines({ reference, receivedAt, enquiry, attachments }: We
   ];
 }
 
-function enquiryDetailsHtml({ reference, receivedAt, enquiry, attachments }: WebsiteEnquiryEmailInput) {
+function enquiryDetailsHtml({ reference, receivedAt, enquiry, attachments }: WebsiteEnquiryEmailInput, review: boolean) {
   const detailRows = [
     ["Reference", reference],
     ["Received", formatDate(receivedAt)],
@@ -973,7 +974,8 @@ function enquiryDetailsHtml({ reference, receivedAt, enquiry, attachments }: Web
       </table>
       <h3 style="margin:0 0 8px;">Message</h3>
       <div style="white-space:pre-wrap;padding:16px;border-radius:12px;background:#faf5f7;border:1px solid #f4dce6;">${escapeHtml(enquiry.message)}</div>
-      <p style="margin:18px 0 0;color:#52525b;">Reply to this email to respond directly to ${escapeHtml(enquiry.name)}.</p>
+      ${review ? "<p><strong>Review before replying. Potentially misleading links were withheld.</strong></p>" :
+        `<p style="margin:18px 0 0;color:#52525b;">Reply to this email to respond directly to ${escapeHtml(enquiry.name)}.</p>`}
     </div>
   `;
 }
@@ -986,7 +988,9 @@ export async function sendWebsiteEnquiryEmails(input: WebsiteEnquiryEmailInput) 
 
   const enquiriesFrom = `Roc Candy Enquiries <${recipients[0]}>`;
   const interest = enquiryInterestLabel(input.enquiry.interest);
-  const subject = `Website enquiry ${input.reference} — ${interest} — ${input.enquiry.name}`;
+  const { review, message } = staffMessage(input.enquiry.message);
+  const staffInput = { ...input, enquiry: { ...input.enquiry, message } };
+  const subject = `${review ? "[Review] " : ""}Website enquiry ${input.reference} — ${interest} — ${input.enquiry.name}`;
   const adminResult = await sendEmail({
     from: enquiriesFrom,
     to: recipients,
@@ -996,11 +1000,12 @@ export async function sendWebsiteEnquiryEmails(input: WebsiteEnquiryEmailInput) 
       "New website enquiry",
       "Submitted through a public form. Verify the sender before opening links or files.",
       "",
-      ...enquiryDetailsLines(input),
+      ...enquiryDetailsLines(staffInput),
       "",
-      `Reply to this email to respond directly to ${input.enquiry.name}.`,
+      review ? "Review before replying. Potentially misleading links were withheld."
+        : `Reply to this email to respond directly to ${input.enquiry.name}.`,
     ].join("\n"),
-    html: enquiryDetailsHtml(input),
+    html: enquiryDetailsHtml(staffInput, review),
     attachments: input.attachments?.map((attachment) => ({
       filename: attachment.filename,
       contentType: attachment.contentType,
@@ -1013,6 +1018,7 @@ export async function sendWebsiteEnquiryEmails(input: WebsiteEnquiryEmailInput) 
     throw new Error("Website enquiry email could not be sent.");
   }
 
+  recordEnquiry(review ? "staff_review" : "staff_sent");
   try {
     const customerResult = await sendEmail({
       from: enquiriesFrom,
@@ -1038,11 +1044,9 @@ export async function sendWebsiteEnquiryEmails(input: WebsiteEnquiryEmailInput) 
         </div>
       `,
     });
-    if ("skipped" in customerResult && customerResult.skipped) {
-      console.error("Customer enquiry acknowledgement was skipped because email is not configured.");
-    }
-  } catch (error) {
-    console.error("Customer enquiry acknowledgement failed:", error);
+    recordEnquiry("skipped" in customerResult && customerResult.skipped ? "receipt_failed" : "receipt_sent");
+  } catch {
+    recordEnquiry("receipt_failed");
   }
 
   return { reference: input.reference };
