@@ -321,9 +321,16 @@ configure a firewall rule or send alerts.
 
 ## Staff passkey rollout
 
-Leave ADMIN_PASSKEY_MODE unset until the owner approves enrolment. Rehearse
-against an isolated database with synthetic users and the test origin pinned
-in the test build. Back up the intended database, verify an active named
+For staging, use the protected Git branch preview for this PR. Verify its
+database URL is the RocCandy staging Supabase project ybnagxceahtpvjzndbrd,
+mail is disabled and it has only synthetic accounts. Apply the migration there
+first. Set `ADMIN_PASSKEY_PREVIEW_ORIGIN` to the exact HTTPS branch URL and
+`ADMIN_PASSKEY_MODE=enrol` as branch-scoped Preview variables, then redeploy
+the preview. Use the same branch URL for both registration and sign-in.
+Rehearse recovery and required mode there using synthetic records.
+
+Leave the production mode unset until the owner approves enrolment. Back up
+the intended database, verify an active named
 administrator and independent operator recovery access, then apply
 [the migration](sql/2026-12-27-admin-passkeys.sql) once. Confirm only the
 service role has application access to the new objects. Remove unused

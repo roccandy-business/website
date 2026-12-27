@@ -15,7 +15,7 @@ vi.mock("@/lib/adminUsers", () => ({
   recordAdminLogin: mocks.record,
 }));
 vi.mock("@/lib/adminPasskeys", () => ({
-  adminOrigin: "https://roccandy.com.au", verifyLogin: mocks.verify, currentAdmin: mocks.active,
+  verifyLogin: mocks.verify, currentAdmin: mocks.active,
   beginPasskey: mocks.begin, finishRegistration: mocks.finish,
 }));
 import { authOptions } from "@/lib/auth";

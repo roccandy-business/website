@@ -6,8 +6,7 @@ import {
 import type { AdminUserRecord } from "./adminUsers";
 import { supabaseAdminClient as db } from "./supabase/admin";
 
-export const adminOrigin = "https://roccandy.com.au";
-const rpID = new URL(adminOrigin).hostname;
+import { adminPasskeyOrigin } from "./passkeyMode";
 const now = () => new Date().toISOString();
 type Purpose = "login" | "register";
 
@@ -24,6 +23,7 @@ export async function beginPasskey(user: AdminUserRecord, purpose: Purpose, invi
   if (keys.error) throw new Error("Cannot load credentials");
   const credentials = keys.data.map(({ credential_id }) => ({ id: credential_id }));
   if (purpose === "login" && !credentials.length) throw new Error("No credentials");
+  const rpID = new URL(adminPasskeyOrigin()).hostname;
   const options = purpose === "login"
     ? await generateAuthenticationOptions({ rpID, allowCredentials: credentials, userVerification: "required" })
     : await generateRegistrationOptions({
@@ -50,6 +50,8 @@ async function consume(user: AdminUserRecord, purpose: Purpose) {
 }
 
 export async function finishRegistration(user: AdminUserRecord, response: RegistrationResponseJSON) {
+  const adminOrigin = adminPasskeyOrigin();
+  const rpID = new URL(adminOrigin).hostname;
   const result = await verifyRegistrationResponse({
     response, expectedOrigin: adminOrigin, expectedRPID: rpID,
     expectedChallenge: await consume(user, "register"), requireUserVerification: true,
@@ -70,6 +72,8 @@ export async function verifyLogin(user: AdminUserRecord, assertion: string) {
     const { data, error } = await db.from("admin_passkeys").select("credential_id,public_key,counter")
       .eq("user_id", user.id).eq("credential_id", response.id).single();
     if (error || !data) return null;
+    const adminOrigin = adminPasskeyOrigin();
+    const rpID = new URL(adminOrigin).hostname;
     const result = await verifyAuthenticationResponse({
       response, expectedOrigin: adminOrigin, expectedRPID: rpID, expectedChallenge,
       requireUserVerification: true,

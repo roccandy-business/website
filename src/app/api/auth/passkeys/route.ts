@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
-import { adminOrigin, beginPasskey, finishRegistration } from "@/lib/adminPasskeys";
+import { beginPasskey, finishRegistration } from "@/lib/adminPasskeys";
 import { verifyAdminUserPassword } from "@/lib/adminUsers";
-import { passkeyMode } from "@/lib/passkeyMode";
+import { adminPasskeyOrigin, passkeyMode } from "@/lib/passkeyMode";
 import { getClientIp, rateLimit } from "@/lib/rateLimit";
 
 const headers = { "Cache-Control": "private, no-store" };
 const denied = () => NextResponse.json({ error: "Passkey request unavailable." }, { status: 403, headers });
 
 export async function POST(request: Request) {
-  if (passkeyMode() === "off" || request.headers.get("origin") !== adminOrigin ||
+  if (passkeyMode() === "off" || request.headers.get("origin") !== adminPasskeyOrigin() ||
       request.headers.get("content-type")?.split(";")[0] !== "application/json") return denied();
   const limit = rateLimit(`admin-passkey:${getClientIp(request)}`, { max: 20, windowMs: 300_000 });
   if (!limit.ok) return NextResponse.json({ error: "Please try again later." }, { status: 429, headers });

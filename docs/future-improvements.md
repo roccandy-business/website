@@ -251,3 +251,4 @@ customer communications. Re-open any of these only with a new approved brief.
   date, resolver, and reconciliation note.
 
 - 2026-12-27 — Added owner verification for staged staff passkey rollout.
+- 2026-12-27 — Prepared protected branch testing for staff passkey enrolment.

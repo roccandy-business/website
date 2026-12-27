@@ -421,7 +421,9 @@ limit sessions to 12 hours and recheck account status, version and any signed-in
 credential on NextAuth session reads. Changing password, email, role or active
 status rotates the account version. Throttling is per process.
 
-The origin is pinned to https://roccandy.com.au. WebAuthn requires device user
+The production origin is pinned to https://roccandy.com.au. Preview enrolment
+accepts a configured RocCandy branch URL with the staging database and mail
+disabled. WebAuthn requires device user
 verification. The authenticator chooses biometrics or another supported local
 method. Only public credential material and usage metadata are persisted for
 each passkey. Invitations last ten minutes and are consumed on start. A new
