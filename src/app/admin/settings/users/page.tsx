@@ -20,6 +20,10 @@ export default async function AdminUsersPage({ searchParams }: { searchParams?: 
   const [params, users] = await Promise.all([searchParams, listAdminUsers()]);
   const selected = users.find(user => user.id === params?.user);
   const adding = params?.new === "1";
+  if (!adding && selected?.id === session.user.id && !session.user.isBootstrap) {
+    const updated = params?.updated === "1" ? "?updated=1" : "";
+    redirect(`/admin/settings/password${updated}`);
+  }
   const canInvite = passkeyMode() !== "off" && !session.user.isBootstrap;
   const ids = adding ? [] : selected ? [selected.id] : users.map(user => user.id);
   const { data: devices, error } = canInvite && ids.length
