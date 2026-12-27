@@ -337,10 +337,13 @@ service role has application access to the new objects. Remove unused
 bootstrap settings. Check the canonical host and allow for staff to sign
 in again. Deploy with `enrol` only after approval.
 
-1. Independently verify the staff member and account. In the private SQL
-   console replace the placeholder with the verified account UUID. Hand the
-   returned one-time code directly to the person over a verified separate
-   channel. Keep it out of tickets, URLs, chat, screenshots and logs.
+1. Independently verify the staff member and account. In **Settings → Users**,
+   open **Passkey invitation** for that person and confirm your own admin
+   password to generate a code. Generate a fresh code for each device. It
+   replaces any unused code for the selected person. Share it directly over
+   a verified separate channel. Keep it out of tickets, URLs, chat, screenshots
+   and logs. If the operator cannot access the admin page, use the following
+   private SQL console procedure with the verified account UUID.
 
 ```sql
 insert into public.admin_passkey_invites (user_id, auth_version)
@@ -351,7 +354,7 @@ on conflict (user_id) do update set auth_version = excluded.auth_version,
 returning code, expires_at;
 ```
 
-2. On the canonical admin login page choose Add a passkey with an invitation.
+2. On the canonical admin login page choose **Add a passkey**.
    Enter the password and code, follow the device prompt and test a fresh
    passkey sign-in. If cancelled, issue a fresh code. Repeat for a separate
    backup such as a compatible hardware key stored safely. Two synced copies
