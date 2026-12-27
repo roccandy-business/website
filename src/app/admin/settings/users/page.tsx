@@ -3,6 +3,7 @@ import { listAdminUsers } from "@/lib/adminUsers";
 import { requireAdminSession } from "@/lib/adminAuth";
 import { passkeyMode } from "@/lib/passkeyMode";
 import { supabaseAdminClient } from "@/lib/supabase/admin";
+import { AccountTabs } from "../account/AccountTabs";
 import { AdminUsersView } from "./AdminUsersView";
 import type { PasskeyDevice } from "./PasskeyDevices";
 
@@ -33,8 +34,11 @@ export default async function AdminUsersPage({ searchParams }: { searchParams?: 
     else devicesByUser.set(user_id, [device]);
   }
   return (
-    <AdminUsersView users={users} selected={selected} adding={adding} updated={params?.updated === "1"}
+    <div className="mx-auto max-w-5xl space-y-6">
+      <AccountTabs active="users" canManageUsers={session.user.canManageUsers} />
+      <AdminUsersView users={users} selected={selected} adding={adding} updated={params?.updated === "1"}
       canInvite={canInvite} isBootstrap={Boolean(session.user.isBootstrap)} currentUserId={session.user.id}
       devices={error ? null : devicesByUser} />
+    </div>
   );
 }

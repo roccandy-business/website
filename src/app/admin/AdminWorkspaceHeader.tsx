@@ -140,12 +140,12 @@ export function AdminWorkspaceHeader({
                 <p className="mt-1 text-xs capitalize text-zinc-500">
                   {user.role} access
                 </p>
-                {<AdminLink
-                    href="/admin/settings/password"
-                    className="my-3 block text-xs text-emerald-800 hover:underline"
-                  >
-                    Password & passkeys
-                  </AdminLink>}
+                <AdminLink
+                  href="/admin/settings/password"
+                  className="my-3 block text-xs text-emerald-800 hover:underline"
+                >
+                  Users & login
+                </AdminLink>
                 <LogoutButton />
               </div>
             </details>
