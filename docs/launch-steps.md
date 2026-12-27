@@ -354,7 +354,7 @@ on conflict (user_id) do update set auth_version = excluded.auth_version,
 returning code, expires_at;
 ```
 
-2. On the canonical admin login page choose **Add a passkey**.
+2. On the canonical admin login page choose **Set up a passkey**.
    Enter the password and code, follow the device prompt and test a fresh
    passkey sign-in. If cancelled, issue a fresh code. Repeat for a separate
    backup such as a compatible hardware key stored safely. Two synced copies
@@ -385,6 +385,11 @@ update public.admin_users set auth_version = gen_random_uuid()
 where id = '<verified-user-uuid>'::uuid;
 commit;
 ```
+
+Run the [device name migration](sql/2026-12-27-admin-passkey-device-names.sql)
+after the original passkey migration to enable the passkey list in Admin Users.
+The names are entered by an admin. Give the primary and backup recognizable
+names and verify the last-used timestamp after each test sign-in.
 
 Confirm the intended key was removed. Use the backup and a fresh invitation
 to replace it. If both are lost, require independently verified owner recovery
