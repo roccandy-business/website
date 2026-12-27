@@ -245,9 +245,9 @@ const BASE_NAV_SECTIONS: AdminNavSection[] = [
     tone: "sky",
     items: [
       {
-        label: "My Password",
+        label: "My sign-in",
         href: "/admin/settings/password",
-        description: "Change your own sign-in password.",
+        description: "Manage your password and passkeys.",
       },
       {
         label: "Stats",

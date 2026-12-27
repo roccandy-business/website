@@ -1,5 +1,7 @@
 import { requireAdminSession } from "@/lib/adminAuth";
 import { changeOwnPasswordAction } from "./actions";
+import { passkeyMode } from "@/lib/passkeyMode";
+import { SelfPasskeySetup } from "./SelfPasskeySetup";
 import { AdminSubmitButton } from "@/components/AdminSubmitButton";
 
 export const revalidate = 0;
@@ -13,8 +15,8 @@ export default async function AdminPasswordPage() {
     <section className="space-y-6">
       <div className="space-y-2">
         <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">Admin / Site settings</p>
-        <h1 className="admin-page-title text-zinc-900">My password</h1>
-        <p className="text-sm text-zinc-600">Change the password for your own admin account.</p>
+        <h1 className="admin-page-title text-zinc-900">My sign-in</h1>
+        <p className="text-sm text-zinc-600">Manage your password and passkeys.</p>
       </div>
 
       <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm md:max-w-xl">
@@ -26,6 +28,8 @@ export default async function AdminPasswordPage() {
           {session.user.email ? <p className="text-sm text-zinc-600">{session.user.email}</p> : null}
         </div>
       </div>
+
+      {!session.user.isBootstrap && passkeyMode() !== "off" && <SelfPasskeySetup />}
 
       {session.user.isBootstrap ? (
         <div className="max-w-xl rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900 shadow-sm">

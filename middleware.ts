@@ -50,6 +50,7 @@ function shouldSkipRedirectLookup(pathname: string) {
 function isAllowedProductionAdminPath(pathname: string) {
   return (
     pathname === "/admin/login" ||
+    pathname === "/admin/settings/password" ||
     pathname === "/admin/production" ||
     pathname.startsWith("/admin/production/") ||
     /^\/admin\/orders\/[^/]+\/print$/.test(pathname)
