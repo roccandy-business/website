@@ -1,3 +1,4 @@
+import { AccountTabs } from "../account/AccountTabs";
 import { requireAdminSession } from "@/lib/adminAuth";
 import { changeOwnPasswordAction } from "./actions";
 import { passkeyMode } from "@/lib/passkeyMode";
@@ -12,9 +13,10 @@ export default async function AdminPasswordPage() {
   const session = await requireAdminSession();
 
   return (
-    <section className="space-y-6">
+    <section className="mx-auto max-w-5xl space-y-6">
+      <AccountTabs active="login" canManageUsers={session.user.canManageUsers} />
       <div className="space-y-2">
-        <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">Admin / Site settings</p>
+        <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">Users & login</p>
         <h1 className="admin-page-title text-zinc-900">My sign-in</h1>
         <p className="text-sm text-zinc-600">Manage your password and passkeys.</p>
       </div>

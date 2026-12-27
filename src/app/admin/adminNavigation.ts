@@ -320,10 +320,11 @@ export function buildAdminNavSections(
   if (user.canManageUsers) {
     const adminSection = sections.find((section) => section.key === "admin");
     if (adminSection) {
+      adminSection.items = adminSection.items.filter(item => item.href !== "/admin/settings/password");
       adminSection.items.unshift({
-        label: "Admin Users",
+        label: "Users & login",
         href: "/admin/settings/users",
-        description: "Emails, passwords, roles, and account status.",
+        description: "Manage users and your sign-in methods.",
       });
       adminSection.items.push({
         label: "Activity Log",
