@@ -45,7 +45,7 @@ describe("sendWebsiteEnquiryEmails", () => {
     });
   });
 
-  it("delivers the inbox email with customer Reply-To and sends a customer copy", async () => {
+  it("delivers the inbox email with customer Reply-To and sends a reference-only receipt", async () => {
     await sendWebsiteEnquiryEmails({
       reference: "RCQ-ABC12345",
       receivedAt: "2026-07-19T04:00:00.000Z",
@@ -57,7 +57,7 @@ describe("sendWebsiteEnquiryEmails", () => {
         interest: "branded",
         requiredDate: "2026-09-10",
         quantity: "200 bags",
-        message: "We would like branded candy for our event.",
+        message: "We would like branded candy for our event. https://example.test/design",
         productContext: "Branded logo candy",
         sourcePage: "/design/branded-logo-candy",
       },
@@ -96,8 +96,15 @@ describe("sendWebsiteEnquiryEmails", () => {
         replyTo: "enquiries@roccandy.com.au",
         subject: expect.stringContaining("RCQ-ABC12345"),
         attachments: undefined,
-        html: expect.stringContaining("logo.pdf"),
+        html: expect.stringContaining("RCQ-ABC12345"),
+        text: expect.stringContaining("RCQ-ABC12345"),
       }),
     );
+    const [staff, receipt] = sendMail.mock.calls.map(([mail]) => mail);
+    for (const format of ["text", "html"]) {
+      expect(staff[format]).toContain("Verify the sender");
+      expect(staff[format]).toContain("https://example.test/design");
+      expect(receipt[format]).not.toMatch(/example\.test|Jane Smith|logo\.pdf|Example Co|Branded logo candy/i);
+    }
   });
 });

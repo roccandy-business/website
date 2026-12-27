@@ -155,8 +155,8 @@ export function EnquiryForm({
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">Enquiry sent</p>
         <h2 className="site-subsection-title mt-2 text-zinc-800">Thanks — your email is on its way to Roc Candy</h2>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-700">
-          Your enquiry has been emailed directly to Roc Candy. A confirmation copy should also arrive at your email
-          address; reply to it if you would like to add anything else.
+          Your enquiry has been emailed directly to Roc Candy. A confirmation with your reference should arrive at your email
+          address. Reply to it if you would like to add anything else.
         </p>
         <p className="mt-4 text-sm font-semibold text-emerald-800">Reference: {reference}</p>
       </section>

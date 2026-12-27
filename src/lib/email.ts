@@ -958,6 +958,7 @@ function enquiryDetailsHtml({ reference, receivedAt, enquiry, attachments }: Web
   return `
     <div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.55;color:#18181b;max-width:680px;">
       <h2 style="margin:0 0 18px;color:#ff5f99;">New website enquiry</h2>
+      <p><strong>Submitted through a public form. Verify the sender before opening links or files.</strong></p>
       <table style="width:100%;border-collapse:collapse;margin-bottom:20px;">
         <tbody>
           ${detailRows
@@ -993,6 +994,7 @@ export async function sendWebsiteEnquiryEmails(input: WebsiteEnquiryEmailInput) 
     replyTo: input.enquiry.email,
     text: [
       "New website enquiry",
+      "Submitted through a public form. Verify the sender before opening links or files.",
       "",
       ...enquiryDetailsLines(input),
       "",
@@ -1018,11 +1020,9 @@ export async function sendWebsiteEnquiryEmails(input: WebsiteEnquiryEmailInput) 
       subject: `We received your Roc Candy enquiry — ${input.reference}`,
       replyTo: recipients[0],
       text: [
-        `Hi ${input.enquiry.name},`,
-        "",
         "Thanks for contacting Roc Candy. We have received your enquiry and will reply by email as soon as we can.",
         "",
-        ...enquiryDetailsLines(input),
+        `Reference: ${input.reference}`,
         "",
         "If your enquiry is urgent, call us on 0414 519 211.",
         "",
@@ -1031,15 +1031,8 @@ export async function sendWebsiteEnquiryEmails(input: WebsiteEnquiryEmailInput) 
       html: `
         <div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.55;color:#18181b;max-width:680px;">
           <h2 style="margin:0 0 14px;color:#ff5f99;">Thanks for contacting Roc Candy</h2>
-          <p>Hi ${escapeHtml(input.enquiry.name)},</p>
           <p>We have received your enquiry and will reply by email as soon as we can.</p>
           <p><strong>Reference:</strong> ${escapeHtml(input.reference)}</p>
-          ${
-            input.attachments?.length
-              ? `<p><strong>Files included with your enquiry:</strong> ${escapeHtml(attachmentNames(input.attachments))}</p>`
-              : ""
-          }
-          <p style="white-space:pre-wrap;padding:16px;border-radius:12px;background:#faf5f7;border:1px solid #f4dce6;">${escapeHtml(input.enquiry.message)}</p>
           <p>If your enquiry is urgent, call us on <a href="tel:0414519211" style="color:#ff5f99;">0414 519 211</a>.</p>
           <p>Roc Candy</p>
         </div>
