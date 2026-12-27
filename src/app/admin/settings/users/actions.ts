@@ -129,7 +129,7 @@ export async function updateAdminUserAction(formData: FormData) {
       ),
     });
   }
-  redirect(`${USERS_PATH}?updated=1`);
+  redirect(`${USERS_PATH}?user=${encodeURIComponent(id)}&updated=1`);
 }
 
 export async function resetAdminUserPassword(formData: FormData) {
@@ -151,7 +151,7 @@ export async function resetAdminUserPassword(formData: FormData) {
     path: USERS_PATH,
     changedFields: ["Password"],
   });
-  redirect(`${USERS_PATH}?updated=1`);
+  redirect(`${USERS_PATH}?user=${encodeURIComponent(id)}&updated=1`);
 }
 
 export async function deleteAdminUserAction(formData: FormData) {
@@ -239,5 +239,5 @@ export async function renamePasskeyDevice(formData: FormData) {
     .eq("user_id", userId).eq("credential_id", credentialId)
     .select("credential_id").maybeSingle();
   if (error || !data) throw new Error("Could not save the passkey name.");
-  redirect(`${USERS_PATH}?updated=1`);
+  redirect(`${USERS_PATH}?user=${encodeURIComponent(userId)}&updated=1`);
 }

@@ -18,14 +18,9 @@ export function PasskeyDevices({ userId, devices }: { userId: string; devices: P
   if (devices === null) return <p className="text-sm text-zinc-600">Passkey details are temporarily unavailable.</p>;
   if (devices.length === 0) return <p className="text-sm text-zinc-600">No passkeys enrolled</p>;
   return (
-    <details>
-      <summary className="cursor-pointer text-sm font-medium">
-        {devices.length} {devices.length === 1 ? "passkey" : "passkeys"} enrolled
-        <span className="ml-2 break-words font-normal text-zinc-600">
-          {devices.map(device => device.device_name ?? "Unnamed passkey").join(", ")}
-        </span>
-      </summary>
-      <ul className="mt-3 grid max-w-xl gap-3">
+    <div className="space-y-2">
+      <p className="text-sm text-zinc-600">{devices.length} {devices.length === 1 ? "passkey" : "passkeys"} enrolled</p>
+      <ul className="grid gap-3">
         {devices.map(device => (
           <li key={device.credential_id} className="rounded-lg border border-zinc-200 p-3">
             <form action={renamePasskeyDevice} className="flex flex-wrap items-end gap-2">
@@ -50,6 +45,6 @@ export function PasskeyDevices({ userId, devices }: { userId: string; devices: P
           </li>
         ))}
       </ul>
-    </details>
+    </div>
   );
 }
