@@ -1,3 +1,4 @@
+import { passkeyMode } from "./passkeyMode";
 import { supabaseAdminClient } from "@/lib/supabase/admin";
 import { hashPassword, verifyPassword } from "@/lib/passwords";
 import type { AdminRole } from "@/types/next-auth";
@@ -14,6 +15,7 @@ export type AdminUserRecord = {
   birthday: string | null;
   created_at?: string;
   updated_at?: string;
+  auth_version?: string;
   last_login_at?: string | null;
 };
 
@@ -52,7 +54,9 @@ export async function getAdminUserByEmail(email: string) {
   const normalized = normalizeAdminEmail(email);
   const { data, error } = await supabaseAdminClient
     .from(ADMIN_USERS_TABLE)
-    .select("id,email,display_name,password_hash,role,is_active,birthday,created_at,updated_at,last_login_at")
+    .select(passkeyMode() === "off"
+      ? "id,email,display_name,password_hash,role,is_active,birthday,created_at,updated_at,last_login_at"
+      : "id,email,display_name,password_hash,role,is_active,birthday,created_at,updated_at,last_login_at,auth_version")
     .eq("email", normalized)
     .maybeSingle();
 
@@ -163,10 +167,12 @@ export async function verifyAdminUserPassword(email: string, password: string) {
   if (!user || !user.is_active) return null;
   if (!verifyPassword(password, user.password_hash)) return null;
 
+  return user;
+}
+
+export async function recordAdminLogin(id: string) {
   await supabaseAdminClient
     .from(ADMIN_USERS_TABLE)
     .update({ last_login_at: new Date().toISOString() })
-    .eq("id", user.id);
-
-  return user;
+    .eq("id", id);
 }

@@ -318,3 +318,73 @@ Investigate unavailable events promptly against widget configuration and
 provider health. The invalid, filtered, attachment_rejected, too_large and
 rate_limited events help distinguish rejection reasons. These logs do not
 configure a firewall rule or send alerts.
+
+## Staff passkey rollout
+
+For staging, use the protected Git branch preview for this PR. Verify its
+database URL is the RocCandy staging Supabase project ybnagxceahtpvjzndbrd,
+mail is disabled and it has only synthetic accounts. Apply the migration there
+first. Set `ADMIN_PASSKEY_PREVIEW_ORIGIN` to the exact HTTPS branch URL and
+`ADMIN_PASSKEY_MODE=enrol` as branch-scoped Preview variables, then redeploy
+the preview. Use the same branch URL for both registration and sign-in.
+Rehearse recovery and required mode there using synthetic records.
+
+Leave the production mode unset until the owner approves enrolment. Back up
+the intended database, verify an active named
+administrator and independent operator recovery access, then apply
+[the migration](sql/2026-12-27-admin-passkeys.sql) once. Confirm only the
+service role has application access to the new objects. Remove unused
+bootstrap settings. Check the canonical host and allow for staff to sign
+in again. Deploy with `enrol` only after approval.
+
+1. Independently verify the staff member and account. In the private SQL
+   console replace the placeholder with the verified account UUID. Hand the
+   returned one-time code directly to the person over a verified separate
+   channel. Keep it out of tickets, URLs, chat, screenshots and logs.
+
+```sql
+insert into public.admin_passkey_invites (user_id, auth_version)
+select id, auth_version from public.admin_users
+where id = '<verified-user-uuid>'::uuid and is_active
+on conflict (user_id) do update set auth_version = excluded.auth_version,
+  code = excluded.code, expires_at = excluded.expires_at
+returning code, expires_at;
+```
+
+2. On the canonical admin login page choose Add a passkey with an invitation.
+   Enter the password and code, follow the device prompt and test a fresh
+   passkey sign-in. If cancelled, issue a fresh code. Repeat for a separate
+   backup such as a compatible hardware key stored safely. Two synced copies
+   of one credential count once. Test both independently and check each role.
+3. Use this private readiness report. Require two used keys per active account
+   and an independent recovery rehearsal before requesting enforcement.
+
+```sql
+select u.id, u.role, count(k.credential_id) as registered,
+       count(k.last_used_at) as tested
+from public.admin_users u left join public.admin_passkeys k on k.user_id = u.id
+where u.is_active group by u.id, u.role;
+```
+
+4. Only after separate approval deploy with `required`. Verify both keys,
+   password-only refusal, session revocation and role access. Keep a second
+   verified operator available during cutover.
+
+For a lost device verify identity independently, identify the lost credential
+using the private inventory and revoke it in a transaction. If uncertain,
+disable the account and investigate before restoring access.
+
+```sql
+begin;
+delete from public.admin_passkeys
+where user_id = '<verified-user-uuid>'::uuid and credential_id = '<lost-key-id>';
+update public.admin_users set auth_version = gen_random_uuid()
+where id = '<verified-user-uuid>'::uuid;
+commit;
+```
+
+Confirm the intended key was removed. Use the backup and a fresh invitation
+to replace it. If both are lost, require independently verified owner recovery
+and revoke all lost credentials before reissuing. Never reassign an account
+with old keys. An emergency rollback to enrol mode restores password access
+and requires owner approval. Preserve the tables and review active sessions.
