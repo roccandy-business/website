@@ -1,5 +1,7 @@
 "use server";
 
+import { supabaseAdminClient } from "@/lib/supabase/admin";
+import { passkeyMode } from "@/lib/passkeyMode";
 import { redirect } from "next/navigation";
 import { logAdminActivity } from "@/lib/adminActivity";
 import { appendAdminToast, requireAdminSession } from "@/lib/adminAuth";
@@ -67,4 +69,18 @@ export async function changeOwnPasswordAction(formData: FormData) {
     changedFields: ["Password"],
   });
   redirect(appendAdminToast(PASSWORD_PATH, "success", "Password updated."));
+}
+
+export async function renameOwnPasskey(formData: FormData) {
+  const session = await requireAdminSession();
+  if (session.user.isBootstrap || passkeyMode() === "off") throw new Error("Passkey settings unavailable.");
+  const credentialId = normalizeField(formData.get("credential_id"));
+  const name = normalizeField(formData.get("device_name"));
+  if (!credentialId || name.length > 60) throw new Error("Invalid passkey details.");
+  const { data, error } = await supabaseAdminClient.from("admin_passkeys")
+    .update({ device_name: name || null })
+    .eq("user_id", session.user.id).eq("credential_id", credentialId)
+    .select("credential_id").maybeSingle();
+  if (error || !data) throw new Error("Could not save the passkey name.");
+  redirect(PASSWORD_PATH);
 }

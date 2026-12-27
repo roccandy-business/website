@@ -337,28 +337,14 @@ service role has application access to the new objects. Remove unused
 bootstrap settings. Check the canonical host and allow for staff to sign
 in again. Deploy with `enrol` only after approval.
 
-1. Independently verify the staff member and account. In **Settings → Users**,
-   choose **Manage** for that person, open **Create passkey invitation**, and confirm your own admin
-   password to generate a code. Generate a fresh code for each device. It
-   replaces any unused code for the selected person. Share it directly over
-   a verified separate channel. Keep it out of tickets, URLs, chat, screenshots
-   and logs. If the operator cannot access the admin page, use the following
-   private SQL console procedure with the verified account UUID.
-
-```sql
-insert into public.admin_passkey_invites (user_id, auth_version)
-select id, auth_version from public.admin_users
-where id = '<verified-user-uuid>'::uuid and is_active
-on conflict (user_id) do update set auth_version = excluded.auth_version,
-  code = excluded.code, expires_at = excluded.expires_at
-returning code, expires_at;
-```
-
-2. On the canonical admin login page choose **Set up a passkey**.
-   Enter the password and code, follow the device prompt and test a fresh
-   passkey sign-in. If cancelled, issue a fresh code. Repeat for a separate
-   backup such as a compatible hardware key stored safely. Two synced copies
-   of one credential count once. Test both independently and check each role.
+1. Each person signs in to their own account and opens **Users & login → My login**.
+   Under **My passkeys**, enter the account password and choose **Add and test
+   passkey**. Follow both device prompts. A full admin can use the same controls
+   under **Users → Manage** for their own account.
+2. Enter a recognizable device name and use **Test selected passkey** to repeat
+   a verification if needed. Add a second passkey on a separate device or
+   security key. Two synced copies of one credential count once. Test both
+   independently and check each role.
 3. Use this private readiness report. Require two used keys per active account
    and an independent recovery rehearsal before requesting enforcement.
 

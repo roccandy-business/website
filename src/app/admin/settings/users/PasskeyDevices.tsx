@@ -14,7 +14,11 @@ const dateTime = new Intl.DateTimeFormat("en-AU", {
   timeZone: "Australia/Perth",
 });
 
-export function PasskeyDevices({ userId, devices }: { userId: string; devices: PasskeyDevice[] | null }) {
+export function PasskeyDevices({ userId, devices, rename = renamePasskeyDevice }: {
+  userId: string;
+  devices: PasskeyDevice[] | null;
+  rename?: (data: FormData) => Promise<void>;
+}) {
   if (devices === null) return <p className="text-sm text-zinc-600">Passkey details are temporarily unavailable.</p>;
   if (devices.length === 0) return <p className="text-sm text-zinc-600">No passkeys enrolled</p>;
   return (
@@ -23,7 +27,7 @@ export function PasskeyDevices({ userId, devices }: { userId: string; devices: P
       <ul className="grid gap-3">
         {devices.map(device => (
           <li key={device.credential_id} className="rounded-lg border border-zinc-200 p-3">
-            <form action={renamePasskeyDevice} className="flex flex-wrap items-end gap-2">
+            <form action={rename} className="flex flex-wrap items-end gap-2">
               <input type="hidden" name="id" value={userId} />
               <input type="hidden" name="credential_id" value={device.credential_id} />
               <label className="grid min-w-0 flex-1 gap-1 text-xs font-medium">
