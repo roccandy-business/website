@@ -11,17 +11,17 @@ export function PasskeyInvitation({ userId }: { userId: string }) {
 
   return (
     <details>
-      <summary className="cursor-pointer text-xs font-semibold text-zinc-700 hover:text-zinc-950">
-        Passkey invitation
+      <summary className="cursor-pointer rounded text-sm font-medium text-emerald-800 hover:underline">
+        Create passkey invitation
       </summary>
       <form action={issue} className="mt-3 flex max-w-sm flex-wrap items-end gap-2">
         <input type="hidden" name="id" value={userId} />
-        <label className="grid flex-1 gap-1 text-xs font-medium">
+        <label className="grid flex-1 gap-1 text-sm font-medium">
           Your admin password
           <input name="password" type="password" autoComplete="current-password" required
             className="w-full rounded-md border border-zinc-300 px-3 py-2 text-sm" />
         </label>
-        <AdminSubmitButton type="submit" pendingLabel="Creating…" className="rounded-md border border-zinc-300 px-3 py-2 text-xs font-semibold">
+        <AdminSubmitButton type="submit" pendingLabel="Creating…" className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-semibold">
           Create code
         </AdminSubmitButton>
       </form>
@@ -32,7 +32,7 @@ export function PasskeyInvitation({ userId }: { userId: string }) {
           <div className="flex flex-wrap gap-2">
             <input aria-label="Passkey invitation code" value={invitation.code} readOnly
               className="min-w-0 flex-1 rounded-md border border-zinc-300 px-3 py-2 font-mono text-sm" />
-            <button type="button" className="rounded-md border border-zinc-300 px-3 py-2 text-xs font-semibold"
+            <button type="button" className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-semibold"
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(invitation.code);

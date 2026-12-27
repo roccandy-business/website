@@ -338,7 +338,7 @@ bootstrap settings. Check the canonical host and allow for staff to sign
 in again. Deploy with `enrol` only after approval.
 
 1. Independently verify the staff member and account. In **Settings → Users**,
-   open **Passkey invitation** for that person and confirm your own admin
+   choose **Manage** for that person, open **Create passkey invitation**, and confirm your own admin
    password to generate a code. Generate a fresh code for each device. It
    replaces any unused code for the selected person. Share it directly over
    a verified separate channel. Keep it out of tickets, URLs, chat, screenshots
