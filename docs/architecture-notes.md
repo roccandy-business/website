@@ -64,7 +64,7 @@ Square, Apple Pay, Google Pay, and PayPal availability still depends on provider
 
 ### Enquiries
 
-`POST /api/enquiries` accepts validated form data and up to three supported attachments with a 4 MB combined limit. It applies origin checks, a honeypot/timing spam check, file-signature validation, and an in-memory per-instance rate limit, then emails the customer and enquiries mailbox.
+`POST /api/enquiries` accepts validated form data and up to three supported attachments with a 4 MB combined limit. It applies origin checks, a honeypot/timing spam check, file-signature validation, and an in-memory per-instance rate limit, then sends the full enquiry with a safety warning to staff. The customer receipt includes a generated reference and omits submitted content.
 
 ## Admin Behavior
 
