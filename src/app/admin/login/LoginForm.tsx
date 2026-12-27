@@ -2,22 +2,29 @@
 
 import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
 import type { PasskeyMode } from "@/lib/passkeyMode";
-import { AdminSubmitButton } from "@/components/AdminSubmitButton";
+import Image from "next/image";
 import { signIn } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 export function LoginForm({ mode = "off" }: { mode?: PasskeyMode }) {
-  const [action, setAction] = useState(mode === "required" ? "login" : "password");
+  const [isRegistering, setIsRegistering] = useState(false);
+  const [preferPasskey, setPreferPasskey] = useState(false);
   const [notice, setNotice] = useState("");
   const searchParams = useSearchParams();
   const errorParam = searchParams.get("error");
-  const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState<"password" | "login" | "register" | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setLoading(true);
+    if (pending) return;
+    const submitter = (e.nativeEvent as SubmitEvent).submitter;
+    const wantsPasskey = submitter?.getAttribute("value") === "passkey" ||
+      (preferPasskey && submitter?.getAttribute("value") !== "password");
+    const action = isRegistering ? "register" :
+      mode === "required" || wantsPasskey ? "login" : "password";
+    setPending(action);
     setFormError(null);
     const data = new FormData(e.currentTarget);
     const email = data.get("email");
@@ -40,8 +47,9 @@ export function LoginForm({ mode = "off" }: { mode?: PasskeyMode }) {
           const optionsJSON = await request<PublicKeyCredentialCreationOptionsJSON>(action, { invite: String(data.get("invite")).trim() });
           const response = await startRegistration({ optionsJSON });
           await request("finish", { response });
-          setNotice("Passkey saved. Sign in with it now to check it works. Use a separate invitation for your backup.");
-          setAction("login");
+          setNotice("Passkey saved. Sign in to test it.");
+          setIsRegistering(false);
+          setPreferPasskey(true);
           return;
         }
         const optionsJSON = await request<PublicKeyCredentialRequestOptionsJSON>(action);
@@ -55,74 +63,72 @@ export function LoginForm({ mode = "off" }: { mode?: PasskeyMode }) {
         ? "Could not add this passkey. Check your details and request a fresh invitation if needed."
         : "Sign-in unsuccessful. Check your details and try again.");
     } finally {
-      setLoading(false);
+      setPending(null);
     }
   };
 
-  const isRegistering = action === "register";
-  const usesPasskey = action === "login";
-  const baseAction = mode === "required" ? "login" : "password";
-  const changeAction = (next: "password" | "login" | "register") => {
-    setAction(next);
+  const usePasskey = mode === "required" || preferPasskey;
+  const primaryAction = isRegistering ? "register" : usePasskey ? "login" : "password";
+  const title = isRegistering ? "Set up a passkey" : "Sign in";
+  const field = "mt-1.5 block w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-3 text-base outline-none focus:border-zinc-800 focus:ring-2 focus:ring-zinc-200";
+  const button = "w-full rounded-lg px-4 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
+
+  function showRegistration(show: boolean) {
+    setIsRegistering(show);
+    setPreferPasskey(false);
     setNotice("");
     setFormError(null);
-  };
-  const fieldClass = "block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-base text-zinc-950 outline-none focus:border-zinc-700 focus:ring-2 focus:ring-zinc-200";
-  const linkClass = "min-h-10 rounded px-1 text-sm font-medium text-zinc-700 underline underline-offset-4 hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
+  }
 
   return (
-    <main className="grid min-h-svh place-items-center bg-zinc-50 px-5 py-10 text-zinc-950">
-      <section aria-labelledby="sign-in-title" className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8">
-        <p className="text-sm font-semibold text-zinc-600">Roc Candy Admin</p>
-        <h1 id="sign-in-title" className="mt-2 text-3xl font-semibold tracking-tight">
-          {isRegistering ? "Add a passkey" : "Sign in"}
-        </h1>
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+    <main className="min-h-svh bg-white px-6 pb-12 pt-16 text-zinc-950 sm:pt-[14vh]">
+      <section aria-labelledby="sign-in-title" className="mx-auto w-full max-w-[22rem]">
+        <div className="flex items-center gap-2.5 text-sm font-semibold">
+          <Image src="/branding/admin-favicon.svg" alt="" width={28} height={28} unoptimized />
+          Roc Candy
+        </div>
+        <h1 id="sign-in-title" className="mt-5 text-[2rem] leading-tight font-semibold tracking-tight">{title}</h1>
+        {isRegistering && <p className="mt-2 text-sm text-zinc-600">Use the code from your admin to add a passkey.</p>}
+        <form onSubmit={handleSubmit} aria-busy={Boolean(pending)} className="mt-6 space-y-4">
           {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
-          <div className="space-y-1.5">
-            <label htmlFor="admin-email" className="text-sm font-medium">Email</label>
-            <input id="admin-email" name="email" type="email" autoComplete="username"
-              autoCapitalize="none" spellCheck={false} className={fieldClass} required />
-          </div>
-          <div className="space-y-1.5">
-            <label htmlFor="admin-password" className="text-sm font-medium">Password</label>
-            <input id="admin-password" name="password" type="password" autoComplete="current-password"
-              className={fieldClass} required />
-          </div>
+          <label className="block text-sm font-medium">
+            Email
+            <input name="email" type="email" autoComplete="username" autoCapitalize="none"
+              spellCheck={false} className={field} required />
+          </label>
+          <label className="block text-sm font-medium">
+            Password
+            <input name="password" type="password" autoComplete="current-password" className={field} required />
+          </label>
           {isRegistering && (
-            <div className="space-y-1.5">
-              <label htmlFor="admin-invite" className="text-sm font-medium">Invitation code</label>
-              <input id="admin-invite" name="invite" type="password" autoComplete="off"
-                className={fieldClass} required />
-            </div>
+            <label className="block text-sm font-medium">
+              Invitation code
+              <input name="invite" type="password" autoComplete="off" className={field} required />
+            </label>
           )}
           {(formError || errorParam && !isRegistering) && (
             <p role="alert" className="text-sm text-red-700">{formError ?? "Sign-in failed. Check your details and try again."}</p>
           )}
-          <AdminSubmitButton type="submit" disabled={loading}
-            className="w-full rounded-lg bg-zinc-900 px-4 py-3 text-sm font-semibold text-white hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60">
-            {loading ? "Working…" : isRegistering ? "Add passkey" : usesPasskey ? "Sign in with passkey" : "Sign in"}
-          </AdminSubmitButton>
-        </form>
-        {mode !== "off" && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 border-t border-zinc-100 pt-2">
-            {isRegistering ? (
-              <button type="button" disabled={loading} onClick={() => changeAction(baseAction)} className={linkClass}>
-                Back to sign in
+          <div className="space-y-2 pt-1">
+            <button type="submit" disabled={Boolean(pending)}
+              className={`${button} bg-zinc-900 text-white hover:bg-zinc-800`}>
+              {pending === primaryAction ? "Working…" :
+                isRegistering ? "Add passkey" : usePasskey ? "Sign in with passkey" : "Sign in"}
+            </button>
+            {!isRegistering && mode === "enrol" && (
+              <button type="submit" value={preferPasskey ? "password" : "passkey"} disabled={Boolean(pending)}
+                className={`${button} border border-zinc-300 hover:bg-zinc-50`}>
+                {pending && (preferPasskey ? pending === "password" : pending === "login") ? "Working…" :
+                  preferPasskey ? "Sign in with password" : "Sign in with passkey"}
               </button>
-            ) : (
-              <>
-                {mode === "enrol" && (
-                  <button type="button" disabled={loading} onClick={() => changeAction(usesPasskey ? "password" : "login")} className={linkClass}>
-                    {usesPasskey ? "Use password only" : "Use a passkey"}
-                  </button>
-                )}
-                <button type="button" disabled={loading} onClick={() => changeAction("register")} className={linkClass}>
-                  Add a passkey
-                </button>
-              </>
             )}
           </div>
+        </form>
+        {mode !== "off" && (
+          <button type="button" disabled={Boolean(pending)} onClick={() => showRegistration(!isRegistering)}
+            className="mt-3 min-h-11 rounded text-sm font-medium text-zinc-600 underline underline-offset-4 hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-4">
+            {isRegistering ? "Back to sign in" : "Set up a passkey"}
+          </button>
         )}
       </section>
     </main>

@@ -4,6 +4,8 @@ import { requireAdminSession } from "@/lib/adminAuth";
 import { addAdminUser, deleteAdminUserAction, resetAdminUserPassword, updateAdminUserAction } from "./actions";
 import { AdminSubmitButton } from "@/components/AdminSubmitButton";
 import { passkeyMode } from "@/lib/passkeyMode";
+import { supabaseAdminClient } from "@/lib/supabase/admin";
+import { PasskeyDevices, type PasskeyDevice } from "./PasskeyDevices";
 import { PasskeyInvitation } from "./PasskeyInvitation";
 import { BirthdayField } from "./BirthdayField";
 
@@ -22,6 +24,17 @@ export default async function AdminUsersPage({ searchParams }: { searchParams?: 
   const resolvedSearchParams = await Promise.resolve(searchParams);
   const users = await listAdminUsers();
   const canInvite = passkeyMode() !== "off" && !session.user.isBootstrap;
+  const { data: devices, error: deviceError } = canInvite && users.length
+    ? await supabaseAdminClient.from("admin_passkeys")
+      .select("user_id,credential_id,device_name,created_at,last_used_at")
+      .in("user_id", users.map(user => user.id)).order("created_at")
+    : { data: [], error: null };
+  const devicesByUser = new Map<string, PasskeyDevice[]>();
+  for (const { user_id, ...device } of devices ?? []) {
+    const existing = devicesByUser.get(user_id);
+    if (existing) existing.push(device);
+    else devicesByUser.set(user_id, [device]);
+  }
   const wasUpdated = resolvedSearchParams?.updated === "1";
 
   return (
@@ -131,6 +144,12 @@ export default async function AdminUsersPage({ searchParams }: { searchParams?: 
                 </AdminSubmitButton>
               </div>
             </form>
+
+            {canInvite && (
+              <div className="mt-3 border-t border-zinc-100 pt-3">
+                <PasskeyDevices userId={user.id} devices={deviceError ? null : devicesByUser.get(user.id) ?? []} />
+              </div>
+            )}
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-3">
               <details className="group">

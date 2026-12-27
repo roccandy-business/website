@@ -225,3 +225,19 @@ export async function issuePasskeyInvitation(
   }
   return { error: "Could not create a code. Try again." };
 }
+
+export async function renamePasskeyDevice(formData: FormData) {
+  await requireAdminManageUsersAccess();
+  if (passkeyMode() === "off") throw new Error("Passkey settings are unavailable.");
+  const userId = normalizeField(formData.get("id"));
+  const credentialId = normalizeField(formData.get("credential_id"));
+  const deviceName = normalizeField(formData.get("device_name"));
+  if (!userId || !credentialId || deviceName.length > 60) throw new Error("Invalid passkey details.");
+
+  const { data, error } = await supabaseAdminClient.from("admin_passkeys")
+    .update({ device_name: deviceName || null })
+    .eq("user_id", userId).eq("credential_id", credentialId)
+    .select("credential_id").maybeSingle();
+  if (error || !data) throw new Error("Could not save the passkey name.");
+  redirect(`${USERS_PATH}?updated=1`);
+}

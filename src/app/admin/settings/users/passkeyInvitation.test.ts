@@ -57,3 +57,23 @@ it("only returns a new code once tied to the active account and version", async 
   await expect(issuePasskeyInvitation(null, form())).resolves.toHaveProperty("error");
   expect(upsert).toHaveBeenCalledTimes(1);
 });
+
+it("limits a device rename to the selected user's credential", async () => {
+  const eq = vi.fn();
+  const select = vi.fn();
+  const update = vi.fn();
+  const query = { eq, select, maybeSingle: async () => ({ data: { credential_id: "credential-fixture" } }) };
+  eq.mockReturnValue(query);
+  select.mockReturnValue(query);
+  update.mockReturnValue(query);
+  from.mockReturnValueOnce({ update });
+  const { renamePasskeyDevice } = await import("./actions");
+  const data = form();
+  data.set("credential_id", "credential-fixture");
+  data.set("device_name", "  MacBook  ");
+  await expect(renamePasskeyDevice(data)).rejects.toThrow("NEXT_REDIRECT");
+  expect(manage).toHaveBeenCalledOnce();
+  expect(from).toHaveBeenCalledWith("admin_passkeys");
+  expect(update).toHaveBeenCalledWith({ device_name: "MacBook" });
+  expect(eq.mock.calls).toEqual([["user_id", id], ["credential_id", "credential-fixture"]]);
+});
