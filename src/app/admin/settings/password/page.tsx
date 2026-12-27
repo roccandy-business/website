@@ -1,7 +1,9 @@
 import { AccountTabs } from "../account/AccountTabs";
 import { requireAdminSession } from "@/lib/adminAuth";
-import { changeOwnPasswordAction } from "./actions";
+import { changeOwnPasswordAction, renameOwnPasskey } from "./actions";
 import { passkeyMode } from "@/lib/passkeyMode";
+import { supabaseAdminClient } from "@/lib/supabase/admin";
+import { PasskeyDevices } from "../users/PasskeyDevices";
 import { SelfPasskeySetup } from "./SelfPasskeySetup";
 import { AdminSubmitButton } from "@/components/AdminSubmitButton";
 
@@ -11,6 +13,12 @@ export const fetchCache = "force-no-store";
 
 export default async function AdminPasswordPage() {
   const session = await requireAdminSession();
+  const canUsePasskeys = !session.user.isBootstrap && passkeyMode() !== "off";
+  const { data: devices, error } = canUsePasskeys
+    ? await supabaseAdminClient.from("admin_passkeys")
+      .select("credential_id,device_name,created_at,last_used_at")
+      .eq("user_id", session.user.id).order("created_at")
+    : { data: [], error: null };
 
   return (
     <section className="mx-auto max-w-5xl space-y-6">
@@ -31,7 +39,13 @@ export default async function AdminPasswordPage() {
         </div>
       </div>
 
-      {!session.user.isBootstrap && passkeyMode() !== "off" && <SelfPasskeySetup />}
+      {canUsePasskeys && (
+        <section className="grid gap-4 rounded-xl border border-zinc-200 bg-white p-5 md:max-w-xl">
+          <h2 className="text-base font-semibold">My passkeys</h2>
+          <PasskeyDevices userId={session.user.id} devices={error ? null : devices ?? []} rename={renameOwnPasskey} />
+          {!error && <SelfPasskeySetup devices={devices ?? []} />}
+        </section>
+      )}
 
       {session.user.isBootstrap ? (
         <div className="max-w-xl rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900 shadow-sm">

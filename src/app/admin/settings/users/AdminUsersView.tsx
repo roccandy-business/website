@@ -6,7 +6,8 @@ import {
 } from "./actions";
 import { BirthdayField } from "./BirthdayField";
 import { PasskeyDevices, type PasskeyDevice } from "./PasskeyDevices";
-import { PasskeyInvitation } from "./PasskeyInvitation";
+import { SelfPasskeySetup } from "../password/SelfPasskeySetup";
+import { renameOwnPasskey } from "../password/actions";
 
 export type DirectoryUser = Pick<AdminUserRecord, "id" | "email" | "display_name" | "role" | "is_active" | "birthday">;
 type Props = {
@@ -133,8 +134,14 @@ export function AdminUsersView({
             {canInvite && (
               <section aria-labelledby="passkeys-title" className={`${panel} space-y-4 p-5`}>
                 <h2 id="passkeys-title" className="text-base font-semibold">Passkeys</h2>
-                <PasskeyDevices userId={selected.id} devices={selectedDevices} />
-                {selected.is_active && <div className="border-t border-zinc-200 pt-4"><PasskeyInvitation key={selected.id} userId={selected.id} /></div>}
+                <PasskeyDevices userId={selected.id} devices={selectedDevices}
+                  rename={selected.id === currentUserId ? renameOwnPasskey : undefined} />
+                {selected.id === currentUserId && selectedDevices && (
+                  <div className="border-t border-zinc-200 pt-4"><SelfPasskeySetup devices={selectedDevices} /></div>
+                )}
+                {selected.id !== currentUserId && selected.is_active && (
+                  <p className="text-sm text-zinc-600">This user can add and test their own passkeys under My login.</p>
+                )}
               </section>
             )}
             <section aria-labelledby="password-title" className={`${panel} space-y-3 p-5`}>
