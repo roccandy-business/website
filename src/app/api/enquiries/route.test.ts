@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { sendWebsiteEnquiryEmails } = vi.hoisted(() => ({
   sendWebsiteEnquiryEmails: vi.fn(),
@@ -177,5 +177,65 @@ describe("POST /api/enquiries", () => {
     expect(response.status).toBe(400);
     expect(payload.error).toContain("does not appear to be a valid PDF");
     expect(sendWebsiteEnquiryEmails).not.toHaveBeenCalled();
+  });
+});
+
+describe("enquiry verification", () => {
+  const fields = { name: "Fixture", email: "person@example.test", message: "Please quote on candy." };
+  const token = { "cf-turnstile-response": "fixture-token" };
+  const valid = { success: true, action: "enquiry", hostname: "roccandy.com.au" };
+  const verify = vi.fn();
+
+  beforeEach(() => {
+    sendWebsiteEnquiryEmails.mockResolvedValue({});
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "fixture-key");
+    vi.stubEnv("TURNSTILE_SECRET_KEY", "fixture-secret");
+    vi.stubGlobal("fetch", verify);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("blocks mail when production has no keys", async () => {
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "");
+    vi.stubEnv("TURNSTILE_SECRET_KEY", "");
+    expect((await POST(makeRequest(fields, "192.0.2.1"))).status).toBe(503);
+    expect(sendWebsiteEnquiryEmails).not.toHaveBeenCalled();
+  });
+
+  it("requires a token even for JSON", async () => {
+    expect((await POST(makeRequest(fields, "192.0.2.2"))).status).toBe(403);
+    expect(verify).not.toHaveBeenCalled();
+    expect(sendWebsiteEnquiryEmails).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { ...valid, success: false },
+    { ...valid, action: "other" },
+    { ...valid, hostname: "example.test" },
+  ])("rejects an invalid verification result %o", async (result) => {
+    verify.mockResolvedValueOnce(Response.json(result));
+    expect((await POST(makeRequest({ ...fields, ...token }, "192.0.2.3"))).status).toBe(403);
+    expect(sendWebsiteEnquiryEmails).not.toHaveBeenCalled();
+  });
+
+  it("preserves mail safety during provider outages", async () => {
+    verify.mockRejectedValueOnce(new Error("timeout"));
+    expect((await POST(makeRequest({ ...fields, ...token }, "192.0.2.4"))).status).toBe(503);
+    expect(sendWebsiteEnquiryEmails).not.toHaveBeenCalled();
+  });
+
+  it("accepts verified artwork and shares only the token and secret with Siteverify", async () => {
+    verify.mockResolvedValueOnce(Response.json(valid));
+    const request = makeMultipartRequest({ ...fields, ...token }, [
+      new File(["%PDF-fixture"], "logo.pdf", { type: "application/pdf" }),
+    ], "192.0.2.5");
+    expect((await POST(request)).status).toBe(200);
+    expect(Object.fromEntries(verify.mock.calls[0][1].body)).toEqual({
+      secret: "fixture-secret", response: "fixture-token",
+    });
+    expect(sendWebsiteEnquiryEmails).toHaveBeenCalledTimes(1);
   });
 });

@@ -277,3 +277,25 @@ For future LLM work, provide only:
 The following are useful history but are not current general context: `infrastructure-map.md`, `admin-simple-map.*`, rollback references, and old pricing/schema snapshots. They may describe WooCommerce, pre-launch tasks, old test counts, old routes, or temporary file paths that are no longer valid.
 
 When behavior changes, update the two authoritative guides in the same PR. Do not duplicate a third full architecture or launch checklist.
+
+## Enquiry verification rollout
+
+Release the reference-only receipt change first. Keep it as the rollback point.
+Create a Managed Turnstile widget for roccandy.com.au. In the website's Vercel
+Production environment set NEXT_PUBLIC_TURNSTILE_SITE_KEY to the public sitekey
+and TURNSTILE_SECRET_KEY to the sensitive secret before building the protected
+release. Keep both out of Preview and Development. Never expose the secret in
+client code. A production deployment without either key rejects genuine enquiries.
+
+Check the form on mobile and desktop with synthetic details and intercepted mail.
+For local browser checks use a mock widget and mocked verification, with no real
+SMTP credentials. Mail-disabled previews without keys skip verification and cannot
+demonstrate a real challenge. During rollout check the production widget, receipt
+and staff notification with a controlled inbox. Check expiry, retry, and untouched
+artwork on retry. If verification blocks customers, roll back to the receipt-only
+release. Removing keys alone does not restore service.
+
+For shared throttling use a separate Vercel firewall rule limited to POST requests
+to /api/enquiries. Start with logging, review traffic and metering before enforcement,
+and verify checkout and quote traffic are excluded. Review aggregate outcomes
+without retaining message content or verification tokens.

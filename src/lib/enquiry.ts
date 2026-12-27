@@ -22,6 +22,7 @@ export type WebsiteEnquiry = {
 };
 
 export type EnquiryRequestBody = Partial<Record<keyof WebsiteEnquiry, unknown>> & {
+  "cf-turnstile-response"?: unknown;
   website?: unknown;
   startedAt?: unknown;
 };
