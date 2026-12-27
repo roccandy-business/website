@@ -1,3 +1,5 @@
+import { getAdminUserById } from "@/lib/adminUsers";
+import { AdminUsersView } from "../users/AdminUsersView";
 import { AccountTabs } from "../account/AccountTabs";
 import { requireAdminSession } from "@/lib/adminAuth";
 import { changeOwnPasswordAction, renameOwnPasskey } from "./actions";
@@ -11,7 +13,9 @@ export const revalidate = 0;
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 
-export default async function AdminPasswordPage() {
+export default async function AdminPasswordPage({ searchParams }: {
+  searchParams?: Promise<{ updated?: string }>;
+}) {
   const session = await requireAdminSession();
   const canUsePasskeys = !session.user.isBootstrap && passkeyMode() !== "off";
   const { data: devices, error } = canUsePasskeys
@@ -19,6 +23,21 @@ export default async function AdminPasswordPage() {
       .select("credential_id,device_name,created_at,last_used_at")
       .eq("user_id", session.user.id).order("created_at")
     : { data: [], error: null };
+
+  if (session.user.canManageUsers && !session.user.isBootstrap) {
+    const [user, params] = await Promise.all([getAdminUserById(session.user.id), searchParams]);
+    if (!user) throw new Error("Your account is unavailable.");
+    const byUser = new Map();
+    if (devices) byUser.set(user.id, devices);
+    return (
+      <div className="mx-auto max-w-5xl space-y-6">
+        <AccountTabs active="login" canManageUsers />
+        <AdminUsersView users={[user]} selected={user} adding={false} updated={params?.updated === "1"}
+          canInvite={canUsePasskeys} isBootstrap={false} currentUserId={session.user.id}
+          devices={error ? null : byUser} />
+      </div>
+    );
+  }
 
   return (
     <section className="mx-auto max-w-5xl space-y-6">

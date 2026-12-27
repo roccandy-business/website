@@ -7,7 +7,7 @@ import {
 import { BirthdayField } from "./BirthdayField";
 import { PasskeyDevices, type PasskeyDevice } from "./PasskeyDevices";
 import { SelfPasskeySetup } from "../password/SelfPasskeySetup";
-import { renameOwnPasskey } from "../password/actions";
+import { changeOwnPasswordAction, renameOwnPasskey } from "../password/actions";
 
 export type DirectoryUser = Pick<AdminUserRecord, "id" | "email" | "display_name" | "role" | "is_active" | "birthday">;
 type Props = {
@@ -147,15 +147,29 @@ export function AdminUsersView({
             <section aria-labelledby="password-title" className={`${panel} space-y-3 p-5`}>
               <h2 id="password-title" className="text-base font-semibold">Password</h2>
               <details>
-                <summary className="cursor-pointer rounded text-sm font-medium text-emerald-800">Reset password</summary>
-                <form action={resetAdminUserPassword} className="mt-4 space-y-3">
-                  <input type="hidden" name="id" value={selected.id} />
-                  <label className={label}>
-                    New password
-                    <input name="password" type="password" autoComplete="new-password" minLength={8} required className={field} />
-                  </label>
-                  <AdminSubmitButton type="submit" className={secondary}>Save password</AdminSubmitButton>
-                </form>
+                <summary className="cursor-pointer rounded text-sm font-medium text-emerald-800">{selected.id === currentUserId ? "Change password" : "Reset password"}</summary>
+                {selected.id === currentUserId ? (
+                  <form action={changeOwnPasswordAction} className="mt-4 space-y-3">
+                    <label className={label}>Current password
+                      <input name="currentPassword" type="password" autoComplete="current-password" required className={field} />
+                    </label>
+                    <label className={label}>New password
+                      <input name="newPassword" type="password" autoComplete="new-password" minLength={8} required className={field} />
+                    </label>
+                    <label className={label}>Confirm new password
+                      <input name="confirmPassword" type="password" autoComplete="new-password" minLength={8} required className={field} />
+                    </label>
+                    <AdminSubmitButton type="submit" className={secondary}>Save password</AdminSubmitButton>
+                  </form>
+                ) : (
+                  <form action={resetAdminUserPassword} className="mt-4 space-y-3">
+                    <input type="hidden" name="id" value={selected.id} />
+                    <label className={label}>New password
+                      <input name="password" type="password" autoComplete="new-password" minLength={8} required className={field} />
+                    </label>
+                    <AdminSubmitButton type="submit" className={secondary}>Save password</AdminSubmitButton>
+                  </form>
+                )}
               </details>
             </section>
             {selected.id !== currentUserId && (
