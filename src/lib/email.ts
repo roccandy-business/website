@@ -1,5 +1,6 @@
 import { recordEnquiry, staffMessage } from "@/lib/enquirySafety";
 import nodemailer from "nodemailer";
+import type { SendMailOptions, Transporter } from "nodemailer/lib/mailer";
 import sharp from "sharp";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -15,7 +16,7 @@ type EmailPayload = {
   text: string;
   html?: string;
   replyTo?: string;
-  attachments?: nodemailer.SendMailOptions["attachments"];
+  attachments?: SendMailOptions["attachments"];
   archive?: EmailArchiveContext;
 };
 
@@ -105,7 +106,7 @@ function getEmailLogo() {
 
 async function buildTaxInvoiceBranding() {
   const logo = await getEmailLogo();
-  const attachment: NonNullable<nodemailer.SendMailOptions["attachments"]>[number] | null = logo
+  const attachment: NonNullable<SendMailOptions["attachments"]>[number] | null = logo
     ? {
         filename: "roc-candy-logo.png",
         content: logo,
@@ -130,7 +131,7 @@ async function buildTaxInvoiceBranding() {
   };
 }
 
-let cachedTransporter: nodemailer.Transporter | null = null;
+let cachedTransporter: Transporter | null = null;
 
 export function isEmailConfigured() {
   if (process.env.SMTP_ENABLED?.toLowerCase() === "false") return false;
@@ -454,12 +455,12 @@ export async function sendPaidOrderSaveFailureEmail(
 
 type AttachmentResult = {
   src: string | null;
-  attachment: NonNullable<nodemailer.SendMailOptions["attachments"]>[number] | null;
+  attachment: NonNullable<SendMailOptions["attachments"]>[number] | null;
 };
 
 function isAttachment(
-  value: NonNullable<nodemailer.SendMailOptions["attachments"]>[number] | null
-): value is NonNullable<nodemailer.SendMailOptions["attachments"]>[number] {
+  value: NonNullable<SendMailOptions["attachments"]>[number] | null
+): value is NonNullable<SendMailOptions["attachments"]>[number] {
   return value !== null;
 }
 
@@ -553,7 +554,7 @@ async function buildCustomHtmlSections(
     stacked?: boolean;
   }
 ) {
-  const attachments: NonNullable<nodemailer.SendMailOptions["attachments"]> = [];
+  const attachments: NonNullable<SendMailOptions["attachments"]> = [];
   const sections = await Promise.all(
     details.map(async (detail, index) => {
       // Embed the preview so mail clients do not need to load remote images. Prefer the exact

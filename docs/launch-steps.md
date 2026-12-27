@@ -189,7 +189,13 @@ advanced artwork and remain editable with their original controls.
 
 ## Dependency Maintenance
 
-The current production dependency audit has known findings. The safest policy is controlled patching, not indefinite avoidance and not blind bulk upgrades.
+The 27 December production lockfile audit returned zero findings locally.
+NextAuth 4 declares Nodemailer 7 as an optional peer for its email provider.
+This site uses only the credentials provider. The scoped npm override points
+that optional peer at the site's direct Nodemailer version. The mailer uses the
+package's own types. Reassess the override before adding an email sign-in
+provider or upgrading NextAuth. Verify clean npm ci, mocked sign-in and mail,
+offline MIME rendering and preview build before release.
 
 - Keep the lockfile committed. A deployed build does not silently upgrade because a newer package exists.
 - Prioritize Internet-facing/runtime packages first: Next.js, NextAuth, and Sharp. Handle Nodemailer separately because its secure target is a major-version upgrade.

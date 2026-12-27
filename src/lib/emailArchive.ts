@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID, createHash } from "node:crypto";
 import MailComposer from "nodemailer/lib/mail-composer";
-import type Mail from "nodemailer/lib/mailer";
+import type { SendMailOptions } from "nodemailer/lib/mailer";
 import { supabaseAdminClient } from "@/lib/supabase/admin";
 import type {
   ArchivedAttachment,
@@ -22,7 +22,7 @@ export const validArchiveId = (id: string) =>
   );
 
 type ArchiveMailOptions = Omit<
-  Mail.Options,
+  SendMailOptions,
   "from" | "to" | "text" | "html" | "bcc" | "subject"
 > & {
   from: string;

@@ -2,7 +2,7 @@
 
 Status: deferred improvements and external verification only
 
-Last reviewed against the repository: 2026-12-22
+Last reviewed against the repository: 2026-12-27
 
 The website and its current admin workspace are implemented. This is the single
 place for work that is deliberately deferred, optional, or dependent on an
@@ -98,15 +98,6 @@ preview-only browser suite, Dependabot alerts without auto-merge, independent
 uptime monitoring, and environment-variable name validation. These are not
 required for the live application to operate.
 
-### Runtime dependency maintenance
-
-The 2026-11-07 verification still reports two high-severity audit findings in
-the existing Nodemailer/NextAuth dependency chain. A dedicated dependency
-upgrade should follow the controlled process in the operations guide, including
-SMTP and authentication regression checks; the Design Studio change does not
-upgrade these packages. Owner: development maintainer, with the business
-administrator choosing the maintenance window.
-
 ### Server-side image fetching
 
 Customer-facing image optimisation already restricts remote hosts. Server-side
@@ -141,6 +132,8 @@ carrier-label integration, a customer self-service portal, and automated
 customer communications. Re-open any of these only with a new approved brief.
 
 ## Change log
+
+- 2026-12-27 — Updated the production mail dependency and retested local MIME rendering, archive handling and credentials-only authentication. The production lockfile audit returned zero findings. See the launch guide for the optional peer override.
 
 - 2026-12-22 — Added optional server reporting for checkout starts with the
   same event ID as the pixel. Local tests covered both paths with mocked
