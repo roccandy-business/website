@@ -1,3 +1,4 @@
+import { verifyEnquiry } from "@/lib/enquiryVerification";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { sendWebsiteEnquiryEmails } from "@/lib/email";
@@ -126,6 +127,7 @@ async function parseRequest(request: Request) {
     "productContext",
     "sourcePage",
     "startedAt",
+    "cf-turnstile-response",
   ] as const) {
     const value = formData.get(field);
     if (typeof value === "string") body[field] = value;
@@ -184,6 +186,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Please check the form and try again." }, { status: 400 });
   }
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "Please check the form and try again." }, { status: 400 });
+  }
   const parsed = parseEnquiryRequest(body);
   if (!parsed.ok) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
@@ -191,6 +196,14 @@ export async function POST(request: Request) {
 
   if (parsed.isSpam || !parsed.enquiry) {
     return NextResponse.json({ ok: true, reference: "RCQ-RECEIVED" });
+  }
+
+  const verification = await verifyEnquiry(body["cf-turnstile-response"]);
+  if (verification !== "ok") {
+    return NextResponse.json(
+      { error: "We couldn't verify your enquiry. Please retry the security check or call 0414 519 211." },
+      { status: verification === "invalid" ? 403 : 503 },
+    );
   }
 
   const reference = `RCQ-${randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase()}`;

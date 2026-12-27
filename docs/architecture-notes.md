@@ -392,3 +392,11 @@ Never put secret values in documentation or commit `.env.local`.
 ## Documentation Rule
 
 Update this guide whenever architecture, active integrations, checkout/order behavior, auth roles, data ownership, or required environment-variable groups change. Update `docs/launch-steps.md` whenever release, monitoring, backup, or incident procedures change. Record deferred or optional work only in `docs/future-improvements.md`.
+
+### Enquiry verification
+
+The protected deployment uses a Managed Turnstile widget on the enquiry form.
+The server checks the single-use token with Siteverify before either email,
+requiring the enquiry action and the apex or www hostname. It sends the token
+and server key to Siteverify. Errors stop mail and prompt a retry. Shared edge
+limits require separate hosting configuration. See the launch guide.

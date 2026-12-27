@@ -1,5 +1,6 @@
 "use client";
 
+import { EnquiryCheck } from "./EnquiryCheck";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   ENQUIRY_INTERESTS,
@@ -20,6 +21,7 @@ type EnquiryResponse = {
   error?: string;
 };
 
+const sitekey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 const MAX_ATTACHMENT_COUNT = 3;
 const MAX_ATTACHMENT_BYTES = 4_000_000;
 const ALLOWED_ATTACHMENT_EXTENSIONS = new Set([
@@ -64,6 +66,7 @@ export function EnquiryForm({
   sourcePage = "/contact",
 }: EnquiryFormProps) {
   const [interest, setInterest] = useState<EnquiryInterest>(initialInterest);
+  const [checkAttempt, setCheckAttempt] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reference, setReference] = useState<string | null>(null);
@@ -100,6 +103,10 @@ export function EnquiryForm({
       return;
     }
 
+    if (sitekey && !formData.get("cf-turnstile-response")) {
+      setError("Please complete the security check before sending or call 0414 519 211.");
+      return;
+    }
     setSubmitting(true);
     if (productContext) formData.set("productContext", productContext);
     if (sourcePage) formData.set("sourcePage", sourcePage);
@@ -121,6 +128,7 @@ export function EnquiryForm({
       });
       setReference(result.reference);
     } catch (submissionError) {
+      setCheckAttempt((attempt) => attempt + 1);
       setError(
         submissionError instanceof Error
           ? submissionError.message
@@ -318,6 +326,8 @@ export function EnquiryForm({
             </p>
           ) : null}
         </div>
+
+        {sitekey && <EnquiryCheck key={checkAttempt} sitekey={sitekey} />}
 
         {error ? (
           <div
