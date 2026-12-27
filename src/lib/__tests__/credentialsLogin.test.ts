@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/adminUsers", () => ({
   getRolePermissions: () => ({ canWrite: false, canManageUsers: false, canWriteSeo: false }),
+  recordAdminLogin: vi.fn(),
   hasAnyAdminUsers: async () => true,
   verifyAdminUserPassword: vi.fn(),
 }));

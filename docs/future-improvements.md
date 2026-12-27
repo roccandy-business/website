@@ -22,6 +22,12 @@ to build every item.
   repository agents.
 
 ## External verification
+### Staff passkey readiness
+
+The business owner controls rollout. Keep enforcement off pending migration,
+verified staff and backup key enrolment, sign-in tests and a recovery drill.
+Use [the rollout procedure](launch-steps.md#staff-passkey-rollout) before
+deciding whether to require both factors.
 
 ### Analytics and advertising
 
@@ -243,3 +249,5 @@ customer communications. Re-open any of these only with a new approved brief.
   reconciliation.
 - 2026-11-07 — Added resolved payment-recovery history, including resolution
   date, resolver, and reconciliation note.
+
+- 2026-12-27 — Added owner verification for staged staff passkey rollout.

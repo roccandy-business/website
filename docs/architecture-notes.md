@@ -410,3 +410,21 @@ staff with a [Review] subject prefix and matching message URLs withheld. This
 is a narrow heuristic. Ordinary artwork links and attachments still reach staff.
 The receipt remains reference-only. Structured website_enquiry events contain
 an outcome code only. Provider request metadata is managed separately.
+
+### Optional admin passkeys
+
+ADMIN_PASSKEY_MODE defaults to `off`. The password provider remains in place.
+In `enrol`, a database user can add a passkey with a fresh password and one
+operator invitation per credential. Password sign-in remains available. In
+`required`, every login needs both factors. Both enabled modes disable bootstrap,
+limit sessions to 12 hours and recheck account status, version and any signed-in
+credential on NextAuth session reads. Changing password, email, role or active
+status rotates the account version. Throttling is per process.
+
+The origin is pinned to https://roccandy.com.au. WebAuthn requires device user
+verification. The authenticator chooses biometrics or another supported local
+method. Only public credential material and usage metadata are persisted for
+each passkey. Invitations last ten minutes and are consumed on start. A new
+challenge replaces the previous one for that account and operation. Challenges
+expire after three minutes and are consumed on verification. See the
+[rollout procedure](launch-steps.md#staff-passkey-rollout).

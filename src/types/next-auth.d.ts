@@ -18,6 +18,9 @@ declare module "next-auth" {
   }
 
   interface User {
+    authVersion?: string;
+    passkeyId?: string;
+    signedInAt?: number;
     id: string;
     email?: string | null;
     name?: string | null;
@@ -31,6 +34,9 @@ declare module "next-auth" {
 
 declare module "next-auth/jwt" {
   interface JWT {
+    authVersion?: string;
+    passkeyId?: string;
+    signedInAt?: number;
     id?: string;
     email?: string | null;
     name?: string | null;
