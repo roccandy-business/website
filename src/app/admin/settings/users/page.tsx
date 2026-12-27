@@ -3,6 +3,8 @@ import { listAdminUsers } from "@/lib/adminUsers";
 import { requireAdminSession } from "@/lib/adminAuth";
 import { addAdminUser, deleteAdminUserAction, resetAdminUserPassword, updateAdminUserAction } from "./actions";
 import { AdminSubmitButton } from "@/components/AdminSubmitButton";
+import { passkeyMode } from "@/lib/passkeyMode";
+import { PasskeyInvitation } from "./PasskeyInvitation";
 import { BirthdayField } from "./BirthdayField";
 
 export const revalidate = 0;
@@ -19,6 +21,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams?: 
 
   const resolvedSearchParams = await Promise.resolve(searchParams);
   const users = await listAdminUsers();
+  const canInvite = passkeyMode() !== "off" && !session.user.isBootstrap;
   const wasUpdated = resolvedSearchParams?.updated === "1";
 
   return (
@@ -44,8 +47,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams?: 
       <form action={addAdminUser} className="space-y-4 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-zinc-900">Add admin user</h2>
-            <p className="text-xs text-zinc-500">Create an account with its own access level and password.</p>
+            <h2 className="text-sm font-semibold text-zinc-900">Add user</h2>
           </div>
           <AdminSubmitButton
             type="submit"
@@ -67,11 +69,11 @@ export default async function AdminUsersPage({ searchParams }: { searchParams?: 
           <BirthdayField />
           <label className="space-y-1 text-sm text-zinc-700">
             <span className="text-xs text-zinc-500">Password</span>
-            <input type="password" name="password" minLength={8} className="w-full rounded border border-zinc-200 px-3 py-2 text-sm" required />
+            <input type="password" autoComplete="new-password" name="password" minLength={8} className="w-full rounded border border-zinc-200 px-3 py-2 text-sm" required />
           </label>
           <label className="space-y-1 text-sm text-zinc-700">
             <span className="text-xs text-zinc-500">Role</span>
-            <select name="role" defaultValue="editor" className="w-full rounded border border-zinc-200 px-3 py-2 text-sm">
+            <select name="role" defaultValue="viewer" className="w-full rounded border border-zinc-200 px-3 py-2 text-sm">
               <option value="viewer">Viewer</option>
               <option value="seo">SEO</option>
               <option value="production">Production</option>
@@ -152,6 +154,8 @@ export default async function AdminUsersPage({ searchParams }: { searchParams?: 
                   </AdminSubmitButton>
                 </form>
               </details>
+
+              {canInvite && user.is_active && <PasskeyInvitation userId={user.id} />}
 
               <form action={deleteAdminUserAction}>
                 <input type="hidden" name="id" value={user.id} />

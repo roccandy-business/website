@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { getChangedFieldLabels, logAdminActivity } from "@/lib/adminActivity";
 import {
@@ -12,9 +13,13 @@ import {
   normalizeAdminEmail,
   updateAdminUserPassword,
   updateAdminUserProfile,
+  verifyAdminUserPassword,
 } from "@/lib/adminUsers";
 import { removesActiveAdmin } from "@/lib/adminUserGuards";
 import { requireAdminManageUsersAccess } from "@/lib/adminAuth";
+import { passkeyMode } from "@/lib/passkeyMode";
+import { rateLimit } from "@/lib/rateLimit";
+import { supabaseAdminClient } from "@/lib/supabase/admin";
 import type { AdminRole } from "@/types/next-auth";
 
 const USERS_PATH = "/admin/settings/users";
@@ -181,4 +186,42 @@ export async function deleteAdminUserAction(formData: FormData) {
     });
   }
   redirect(`${USERS_PATH}?updated=1`);
+}
+
+type InvitationResult = { code: string; error?: never } | { code?: never; error: string };
+
+export async function issuePasskeyInvitation(
+  _previous: InvitationResult | null,
+  formData: FormData,
+): Promise<InvitationResult> {
+  const session = await requireAdminManageUsersAccess();
+  if (passkeyMode() === "off" || !session.user.email || session.user.isBootstrap) {
+    return { error: "Passkey invitations are unavailable." };
+  }
+  const limit = rateLimit(`admin-passkey-invite:${session.user.id}`, { max: 12, windowMs: 300_000 });
+  if (!limit.ok) return { error: "Too many requests. Try again in a few minutes." };
+  const password = formData.get("password");
+  const id = normalizeField(formData.get("id"));
+  if (typeof password !== "string" || !password || !/^[0-9a-f-]{36}$/i.test(id)) {
+    return { error: "Enter your admin password and try again." };
+  }
+
+  try {
+    const issuer = await verifyAdminUserPassword(session.user.email, password);
+    if (!issuer || issuer.id !== session.user.id || issuer.role !== "admin") {
+      return { error: "Your admin password could not be verified." };
+    }
+    const { data: user, error: lookupError } = await supabaseAdminClient.from("admin_users")
+      .select("id,auth_version").eq("id", id).eq("is_active", true).maybeSingle();
+    if (lookupError || !user?.auth_version) return { error: "This account is unavailable." };
+    const code = randomUUID();
+    const { error } = await supabaseAdminClient.from("admin_passkey_invites").upsert({
+      user_id: user.id, auth_version: user.auth_version, code,
+      expires_at: new Date(Date.now() + 600_000).toISOString(),
+    }, { onConflict: "user_id" });
+    if (!error) return { code };
+  } catch {
+    // Keep backend errors and invitation codes out of client errors and logs.
+  }
+  return { error: "Could not create a code. Try again." };
 }
