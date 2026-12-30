@@ -88,7 +88,7 @@ export type PaidOrderSaveFailureEmailPayload = {
 };
 
 const ROC_CANDY_EMAIL = "admin@roccandy.com.au";
-const ROC_CANDY_PHONE = "0411 810 538";
+const ROC_CANDY_PHONE = "0414 519 211";
 const ROC_CANDY_ABN = "61 076 609 035";
 const ROC_CANDY_LOGO_CID = "roc-candy-logo@roccandy";
 

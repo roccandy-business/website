@@ -183,7 +183,8 @@ describe("sendCustomerOrderSummaryEmail", () => {
     const message = sendMail.mock.calls[0]?.[0];
     expect(message?.html).toContain("Roc Candy Pty Ltd");
     expect(message?.html).toContain("admin@roccandy.com.au");
-    expect(message?.html).toContain("0411 810 538");
+    expect(message?.html).toContain("0414 519 211");
+    expect(message?.text).toContain("0414 519 211");
     expect(message?.html).toContain("ABN 61 076 609 035");
     expect(message?.html).toContain("Order Confirmation / Tax Invoice #0165");
     expect(message?.html).toContain("Subtotal (ex GST)");
